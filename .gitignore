@@ -1,0 +1,12 @@
+.build/
+bin/
+.vs/
+*.obj
+*.pdb
+*.log
+dist/
+design/
+*.user
+*.tmp
+.env
+.env.*
