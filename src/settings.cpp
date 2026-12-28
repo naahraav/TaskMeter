@@ -1,3 +1,5 @@
+// Keep the developer's local source paths out of distributed WinRT errors.
+#define WINRT_NO_SOURCE_LOCATION
 #include "model.h"
 #undef GetCurrentTime
 #include <MddBootstrap.h>
