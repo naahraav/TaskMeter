@@ -1,68 +1,68 @@
 # TaskMeter
 
-Pantau suhu CPU, kecepatan jaringan, penggunaan RAM, dan kondisi baterai langsung dari taskbar Windows 11. Pilih metrik yang ingin dilihat, susun urutannya, lalu tutup jendela Settings. TaskMeter tetap berjalan di system tray.
+TaskMeter shows CPU and GPU temperatures, network speeds, memory usage, and battery status on the Windows 11 taskbar. Choose the readings you want, arrange them in one or two rows, and close Settings. TaskMeter keeps running in the system tray.
 
-[**Unduh TaskMeter 0.1.5 untuk Windows x64**](https://github.com/naahraav/TaskMeter/releases/download/v0.1.5/TaskMeter-0.1.5-x64.zip) · [Semua rilis](https://github.com/naahraav/TaskMeter/releases) · [Panduan lengkap](docs/panduan.md)
+[**Download TaskMeter 0.1.5 for Windows x64**](https://github.com/naahraav/TaskMeter/releases/download/v0.1.5/TaskMeter-0.1.5-x64.zip) · [All releases](https://github.com/naahraav/TaskMeter/releases) · [User guide (Indonesian)](docs/panduan.md)
 
-![Contoh taskbar dua baris dengan kecepatan jaringan, suhu CPU dan GPU, penggunaan RAM, serta ruang kosong drive](docs/taskbar.png)
+![Two rows of taskbar readings showing network speeds, CPU and GPU temperatures, RAM usage, and free disk space](docs/taskbar.png)
 
-## Mulai menggunakan TaskMeter
+## Getting started
 
-1. Ekstrak seluruh isi `TaskMeter-0.1.5-x64.zip` ke satu folder. Biarkan ketiga file EXE dan DLL di folder yang sama.
-2. Jalankan **TaskMeter.exe**. Untuk membuka Settings, komputer perlu **Windows App Runtime 1.7 x64**. Jika belum terpasang, pilih **Installer (x64)** di bagian [Windows App SDK 1.7 dari Microsoft](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-17).
-3. Di **Metrics**, aktifkan metrik yang dibutuhkan. Tarik pegangan titik di kiri kartu untuk mengubah urutan. Pratinjau di atas daftar akan mengikuti pilihan Anda.
-4. Tutup Settings dengan tombol **X**. Klik kiri ikon TaskMeter di system tray untuk membukanya kembali. Klik kanan untuk menjeda pemantauan, membuka dashboard, atau memilih **Exit TaskMeter**.
+1. Extract `TaskMeter-0.1.5-x64.zip` into a single folder. Keep all three executables and the DLL together.
+2. Run **TaskMeter.exe**. The Settings window requires **Windows App Runtime 1.7 x64**. If it's missing, select **Installer (x64)** under [Windows App SDK 1.7 on Microsoft's downloads page](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-17).
+3. Open **Metrics** and enable the readings you want. Drag the dotted handle on the left of a card to reorder it. The preview above the list updates as you make changes.
+4. Close Settings with **X**. Left-click the TaskMeter icon in the system tray to reopen it. Right-click the icon to open the dashboard, pause monitoring, or select **Exit TaskMeter**.
 
-Secara bawaan, **Lock taskbar monitor** aktif agar klik diteruskan ke Windows. Ubah opsi ini di **Layout** jika ingin membuka dashboard dengan mengeklik indikator.
+**Lock taskbar monitor** is on by default, so clicks pass through the readings to Windows. Turn it off under **Layout** to open the dashboard by clicking the readings.
 
-![Halaman Metrics dengan pratinjau taskbar, pilihan satuan jaringan, dan sakelar metrik](docs/metrics.png)
+![The Metrics page with a live taskbar preview, network speed units, and toggles for individual readings](docs/metrics.png)
 
-## Metrik yang tersedia
+## Available metrics
 
-| Metrik | Yang ditampilkan |
+| Metric | What you can see |
 | --- | --- |
-| Jaringan | Kecepatan unggah dan unduh dalam bit atau byte per detik |
-| CPU | Persentase penggunaan dan suhu dari sensor yang tersedia |
-| GPU NVIDIA | Persentase penggunaan, suhu, dan pemakaian VRAM |
-| RAM | Persentase dan jumlah RAM terpakai. Home juga menampilkan total yang dapat dipakai Windows |
-| Disk | Aktivitas dan ruang kosong pada drive yang dipilih |
-| Baterai | Persentase, sumber daya, dan warna hijau saat pengisian aktif |
-| Uptime | Lama sistem berjalan sejak terakhir dimulai |
+| Network | Upload and download speeds in bits or bytes per second |
+| CPU | Utilization and temperature |
+| NVIDIA GPU | Utilization, temperature, and video memory usage |
+| RAM | Memory in use as a percentage and in GB. The Home page also shows total usable memory |
+| Disk | Activity and free space on the selected drive |
+| Battery | Charge level, power source, and charging status |
+| Uptime | Time since Windows started |
 
-**BAT hijau** berarti baterai sedang diisi. Saat pengisian berhenti, termasuk ketika laptop mencapai batas 80%, BAT kembali putih pada tema gelap. Tulisan **AC power** tetap muncul selama adaptor terhubung. TaskMeter hanya membaca status daya dan tidak mengatur batas pengisian.
+**BAT turns green while the battery is charging.** When charging stops, the text returns to white on dark backgrounds and dark gray on light backgrounds. This also happens when your laptop reaches a charge limit such as 80%. **AC power** stays visible while the adapter is connected. TaskMeter reads the charging status from Windows and leaves the laptop's charge limit unchanged.
 
-## Sesuaikan tampilan
+## Customization
 
-- **Layout** mengatur layar, posisi, jarak, serta tampilan satu atau dua baris. Jika ruang taskbar sempit, letakkan metrik terpenting di urutan awal.
-- **Typography** dan **Appearance** mengatur huruf, warna, transparansi, dan kontras.
-- **Notifications** menyediakan peringatan suhu tinggi, penggunaan RAM, ruang disk, dan baterai lemah.
-- **System** mengatur interval pembaruan dari 0,5 hingga 10 detik dan opsi menjalankan aplikasi saat masuk Windows.
+- **Layout** lets you choose a display, position, spacing, and row count. If taskbar space is limited, put your most important readings first.
+- **Typography** and **Appearance** control fonts, colors, transparency, and contrast.
+- In **Notifications**, set alerts for high temperatures, high memory usage, low disk space, and low battery.
+- **System** lets you choose a refresh interval from 0.5 to 10 seconds and start TaskMeter when you sign in to Windows.
 
-## Dukungan sensor
+## Hardware sensors
 
-TaskMeter berjalan di **Windows 11 x64** dengan antarmuka berbahasa Inggris. Monitor utama dan Settings dapat dijalankan sebagai pengguna biasa. Untuk akses sensor CPU tambahan, buka **Sensors → Read CPU temperature → Enable access**. Windows akan meminta izin administrator untuk `TaskMeter.Sensors.exe`.
+TaskMeter runs on **Windows 11 x64**. The monitor and Settings run with standard user permissions. For additional CPU sensor access, open **Sensors**, turn on **Read CPU temperature**, and select **Enable access**. Windows will request administrator permission for `TaskMeter.Sensors.exe`.
 
-- Pembacaan suhu paket dan core Intel memerlukan [PawnIO](https://pawnio.eu/) yang kompatibel. TaskMeter tidak memasang driver ini.
-- Beberapa laptop Acer menyediakan suhu CPU dan kecepatan kipas melalui sensor bawaan.
-- TaskMeter juga dapat membaca suhu dari LibreHardwareMonitor atau OpenHardwareMonitor melalui WMI jika sudah berjalan.
-- Metrik GPU memakai NVML dari driver NVIDIA. Pembacaan berkala dapat membuat GPU diskret tetap aktif. Matikan **Read NVIDIA sensors** bila tidak diperlukan.
+- Intel package and per-core temperature readings require a compatible [PawnIO](https://pawnio.eu/) installation. TaskMeter does not install the driver.
+- Some Acer laptops expose CPU temperature and fan speeds through built-in sensors.
+- TaskMeter can also read temperatures through WMI when LibreHardwareMonitor or OpenHardwareMonitor is running.
+- GPU readings use NVML from the NVIDIA driver. Polling can keep a discrete GPU awake. Turn off **Read NVIDIA sensors** if you don't need these readings.
 
-`N/A` berarti belum ada pembacaan yang valid. Dukungan sensor bergantung pada perangkat.
+Sensor availability depends on your hardware. `N/A` means TaskMeter has no valid reading.
 
 <details>
-<summary>Lihat contoh suhu per core dan kecepatan kipas</summary>
+<summary>View per-core temperatures and fan speeds</summary>
 
-![Halaman Sensors dengan suhu paket Intel, sepuluh core, serta kipas CPU dan GPU](docs/sensors.png)
+![The Sensors page showing Intel CPU package temperature, ten core temperatures, and CPU and GPU fan speeds](docs/sensors.png)
 
 </details>
 
-## Data lokal
+## Local data and privacy
 
-TaskMeter menyimpan pengaturan di `%LOCALAPPDATA%\TaskMeter\settings.json`. Monitor dan Settings bertukar sampel melalui memori bersama di komputer yang sama. Data pemantauan tidak dikirim ke server.
+TaskMeter saves settings in `%LOCALAPPDATA%\TaskMeter\settings.json`. The monitor and Settings exchange readings through shared memory on your computer. TaskMeter does not send monitoring data to a server.
 
-## Build dari kode sumber
+## Building from source
 
-Gunakan Windows x64, PowerShell 7 dan Visual Studio 2022 dengan toolset MSVC C++ x64 v143. Build pertama mengunduh dependensi NuGet dan modul sensor. Tutup TaskMeter terlebih dahulu jika menjalankan aplikasi dari folder `bin`.
+Use Windows x64, PowerShell 7, and Visual Studio 2022 with the MSVC v143 C++ x64 toolset. The first build downloads NuGet dependencies and the sensor module. If you're running TaskMeter from `bin`, exit it from the system tray before rebuilding.
 
 ```powershell
 git clone https://github.com/naahraav/TaskMeter.git
@@ -71,6 +71,16 @@ Set-Location TaskMeter
 .\tools\package.ps1
 ```
 
-Build menjalankan unit test dan menghasilkan aplikasi di `bin`. Skrip pengemasan membuat ZIP di `dist`. Lihat [panduan pengujian](docs/panduan.md#build-dari-kode-sumber) untuk menjalankan tes tampilan dan diagnostik secara terpisah.
+The build runs the unit tests and writes the application files to `bin`. The packaging script creates a ZIP archive in `dist`.
 
-Monitor menggunakan C++20, Win32, Direct2D, dan DirectWrite. Settings menggunakan WinUI 3 dan XAML. Lihat [pemberitahuan komponen pihak ketiga](THIRD-PARTY.txt) untuk dependensi dan lisensinya.
+### Running additional checks
+
+```powershell
+Start-Process .\bin\TaskMeter.Settings.exe -ArgumentList '--smoke' -Wait
+Start-Process .\bin\TaskMeter.exe -ArgumentList '--probe' -Wait
+Get-Content .\bin\probe.txt
+```
+
+The smoke test opens each Settings page and checks metric reordering without saving changes. The probe samples the system and writes a local report with the readings and taskbar coordinates.
+
+The monitor uses C++20, Win32, Direct2D, and DirectWrite. Settings uses WinUI 3 and XAML. See [third-party notices](THIRD-PARTY.txt) for dependency and license information.
