@@ -1,6 +1,6 @@
 #include "hardware.h"
 #include "overlay.h"
-#include "menu.h"
+#include "quick_view.h"
 #include <thread>
 #include <mutex>
 #include <fstream>
@@ -17,8 +17,9 @@ struct Monitor {
     Channel channel;
     ThermalLink sensors;
     Sample sample;
+    QuickView quick{config,sample};
     Bar bar;
-    bool paused=false;
+    bool paused=false,askAfterFirstSample=false;
     std::array<ULONGLONG,5> warned{};
     std::mutex mutex;
     Config requested=config;
@@ -115,7 +116,7 @@ struct Monitor {
         icon.hWnd=host;icon.uID=1;
         icon.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;icon.uCallbackMessage=Tray;
         icon.hIcon=LoadIconW(GetModuleHandleW(nullptr),MAKEINTRESOURCE(1));
-        wcscpy_s(icon.szTip,L"TaskMeter • Click for settings");
+        wcscpy_s(icon.szTip,L"TaskMeter • Right-click for options");
         Shell_NotifyIconW(NIM_ADD,&icon);
     }
     void alert(int id,bool trigger,const wstring& message){
@@ -131,6 +132,7 @@ struct Monitor {
         channel.transfer(sample,true);
         if(auto ui=FindWindowW(SettingsClass,nullptr))PostMessageW(ui,SampleReady,0,0);
         render();
+        quick.update(paused);
         const auto& s=sample;
         auto tip=wstring(paused?L"TaskMeter • Paused":L"TaskMeter")+L"\nCPU "+number(s.cpu,L"%")+L"   RAM "+number(s.memory,L"%")+
             L"\nGPU "+number(s.gpu,L"%")+L"   "+number(s.gpuTemp,L"°C")+L"\n↑ "+speed(s.up,config.bytes)+L"   ↓ "+speed(s.down,config.bytes);
@@ -152,10 +154,19 @@ struct Monitor {
     }
     void command(int id){
         switch(id){
+            case Quick:if(!quick.show(host,paused))open(Home);break;
             case Dashboard:open(Home);break;
             case Open:open(Metrics);break;
             case EditLayout:open(Layout);break;
             case EditTheme:open(Appearance);break;
+            case TaskManagerAction:{
+                wchar_t system[MAX_PATH]{};
+                auto n=GetSystemDirectoryW(system,MAX_PATH);
+                if(!n||n>=MAX_PATH||(INT_PTR)ShellExecuteW(host,L"open",(fs::path(system)/L"Taskmgr.exe").c_str(),
+                                                          nullptr,system,SW_SHOWNORMAL)<=32)
+                    MessageBoxW(host,L"Windows could not open Task Manager.",L"TaskMeter",MB_ICONWARNING);
+                break;
+            }
             case Toggle:case ToggleLock:{
                 auto next=Config::read();
                 if(id==Toggle)next.shown=!next.shown;
@@ -182,7 +193,7 @@ struct Monitor {
                 break;
             case Tray:
                 if(l==WM_RBUTTONUP) self->menu.show(h,self->config,self->paused);
-                if(l==WM_LBUTTONUP) self->open(Metrics);
+                if(l==WM_LBUTTONUP) self->command(trayCommand(self->config.trayAction));
                 return 0;
             case WM_NCHITTEST:
                 if(h==self->widget&&self->config.locked)return HTTRANSPARENT;
@@ -196,7 +207,15 @@ struct Monitor {
             case WM_TIMER:
                 if(w==VisibilityTimer)self->overlay.sync(self->widget,self->config,self->bar);
                 return 0;
-            case Ready:self->ready();return 0;
+            case Ready:
+                self->ready();
+                // Publish the taskbar and Quick View before Windows asks for
+                // optional sensor access. ShellExecute may pump more messages.
+                if(self->askAfterFirstSample){
+                    self->askAfterFirstSample=false;
+                    if(self->config.cpuSensor&&self->config.askSensors)requestSensors(h);
+                }
+                return 0;
             case WM_DISPLAYCHANGE:case WM_SETTINGCHANGE:case WM_DPICHANGED:self->refresh();return 0;
             case Reload:self->config=Config::read();self->refresh();return 0;
             case Navigate:self->open(Metrics);return 0;
@@ -219,12 +238,13 @@ struct Monitor {
         sensors.connect(GetCurrentProcessId(),true);
         sensors.setMode(config.cpuSensor?SensorMode::Run:SensorMode::Stop);
         tray();
-        if(config.cpuSensor&&config.askSensors)requestSensors(host);
+        askAfterFirstSample=config.cpuSensor&&config.askSensors;
         worker=std::thread([this]{poll();});
         if(!background)open(Metrics);
         MSG msg{};
         while(GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
         sensors.setMode(SensorMode::Stop);
+        quick.dismiss();
         dropWidget();
         Shell_NotifyIconW(NIM_DELETE,&icon);
         {std::lock_guard guard(mutex);stop=true;}

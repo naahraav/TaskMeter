@@ -131,6 +131,68 @@ void Settings::home(){
         });
     }
 }
+void Settings::colorSettings(){
+    row(0xe790,L"Smart colors",toggle(c.smartColors),L"Highlight readings on the taskbar and in Quick View.");
+    ui::StackPanel editor;editor.Spacing(12);editor.Margin({16,14,16,16});
+    ui::ComboBox pick;pick.MinWidth(211);accessible(pick,L"Smart color metric");
+    for(auto& rule:rules)pick.Items().Append(box_value(hstring(rule.title)));
+    pick.SelectedIndex(int(selectedRule));
+    pick.SelectionChanged([this](Inspect const& sender,auto&&){
+        int i=sender.as<ui::ComboBox>().SelectedIndex();
+        if(i>=0&&i<int(std::size(rules))){selectedRule=i;update();}
+    });
+    auto top=columns({-1,0});
+    child(top,pick,0);
+    auto reset=button(L"Reset limits",[this]{
+        c.colorLimits[selectedRule]=rules[selectedRule].limits;save();
+    });
+    child(top,reset,1);editor.Children().Append(top);
+    auto fields=columns({-1,-1,-1});fields.ColumnSpacing(10);
+    std::array<ui::NumberBox,3> boxes;
+    for(int i=0;i<3;++i){
+        ui::StackPanel field;field.Spacing(6);
+        auto title=horizontal(7);
+        ui::Border dot;dot.Width(10);dot.Height(10);dot.CornerRadius({5,5,5,5});
+        dot.Background(ink(levelColor(i+1,light(c,true))));
+        const wchar_t* name=i==0?L"Yellow":i==1?L"Orange":L"Red";
+        title.Children().Append(dot);title.Children().Append(label(name,13,500));
+        field.Children().Append(title);
+        auto box=boxes[i];box.MinWidth(0);
+        box.SpinButtonPlacementMode(ui::NumberBoxSpinButtonPlacementMode::Inline);
+        accessible(box,wstring(name)+L" threshold");
+        box.ValueChanged([this,i](Inspect const& sender,auto&&){
+            if(updatingLimits)return;
+            auto v=sender.as<ui::NumberBox>().Value();
+            if(!std::isfinite(v)){update();return;}
+            c.colorLimits[selectedRule][i]=int(std::round(v));save();
+        });
+        field.Children().Append(box);child(fields,field,i);
+    }
+    editor.Children().Append(fields);
+    auto hint=label(L"",12);hint.TextWrapping(x::TextWrapping::Wrap);hint.Opacity(.8);
+    editor.Children().Append(hint);
+    auto panel=card(editor);rows.Children().Append(panel);
+    updates.push_back([this,panel,boxes,hint]{
+        show(panel,c.smartColors);
+        const auto& rule=rules[selectedRule];
+        const auto& values=c.colorLimits[selectedRule];
+        updatingLimits=true;
+        for(int i=0;i<3;++i){
+            auto box=boxes[i];
+            int lower=rule.low?i+1:i-1,higher=rule.low?i-1:i+1;
+            int lo=(lower<0||lower>2)?0:values[lower]+1;
+            int hi=(higher<0||higher>2)?rule.maximum:values[higher]-1;
+            if(box.Maximum()<lo)box.Maximum(hi);
+            if(box.Minimum()!=lo)box.Minimum(lo);
+            if(box.Maximum()!=hi)box.Maximum(hi);
+            if(box.Value()!=values[i])box.Value(values[i]);
+        }
+        updatingLimits=false;
+        hint.Text(rule.metric==Battery?L"At or below each level on battery power. Charging stays green.":
+                  rule.low?L"Colors change when free space falls to or below each limit.":
+                  L"Colors change when a reading reaches or exceeds each limit.");
+    });
+}
 void Settings::rest(){
     switch(page){
         case Layout:{
@@ -182,6 +244,7 @@ void Settings::rest(){
         case Appearance:{
             WStringList palette{L"Sky blue",L"Mint",L"Amber",L"Lavender",L"Rose",L"White",L"Graphite"};
             row(0xe790,L"Theme",choose(c.theme,{L"Follow Windows",L"Dark",L"Light"}));
+            colorSettings();
             row(0xe91b,L"Transparent background",toggle(c.transparent));
             row(0xe793,L"Automatic text contrast",toggle(c.autoContrast));
             heading(L"Monitor colors");
@@ -271,6 +334,9 @@ void Settings::rest(){
             note(L"Windows notifications are limited to one per condition every five minutes. Missing readings never trigger alerts.");break;
         }
         case System:{
+            heading(L"System tray");
+            row(0xe8a7,L"Tray click action",choose(c.trayAction,{L"Quick View",L"Dashboard",L"Settings"}),
+                L"Choose what opens on left-click. Right-click always opens the menu.");
             heading(L"Startup and monitoring");
             ui::ToggleSwitch on;on.IsOn(startup());
             on.Toggled([this](Inspect const& sourceArg,auto&&){auto t=sourceArg.as<ui::ToggleSwitch>();
@@ -287,7 +353,7 @@ void Settings::rest(){
             }));break;
         }
         case About:
-            row(0xe9d9,L"TaskMeter",label(L"0.2.0  ·  x64"),L"Hardware monitoring for Windows 11");
+            row(0xe9d9,L"TaskMeter",label(L"0.3.0  ·  x64"),L"Hardware monitoring for Windows 11");
             heading(L"Application");
             note(L"Built with C++20, Win32, DirectWrite and WinUI 3. Readings stay on this device.");
             row(0xe8b7,L"Local settings",button(L"Open folder",[]{

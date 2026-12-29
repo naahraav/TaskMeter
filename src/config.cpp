@@ -10,7 +10,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Config,order,enabled,shown,bytes
     nvidia,cpuSensor,compact,autoContrast,warnCpu,warnGpu,warnRam,warnDisk,warnBattery,
     drive,position,offset,vertical,gap,font,size,weight,theme,rate,upload,download,text,background,
     maxCpu,maxGpu,maxRam,minDisk,minBattery,display,askSensors,
-    sidePosition,sideOffset,sideGap,sideSize,sideDividers,sideDetails)
+    sidePosition,sideOffset,sideGap,sideSize,sideDividers,sideDetails,trayAction,smartColors,colorLimits)
 
 fs::path configPath(){
     PWSTR path=nullptr;
@@ -27,6 +27,13 @@ void Config::validate(){
     limit(drive,0,25); limit(position,0,1); limit(offset,0,600); limit(vertical,-8,8);
     limit(gap,4,36); limit(font,0,4); limit(size,9,18); limit(weight,0,2);
     limit(sidePosition,0,1);limit(sideOffset,0,600);limit(sideGap,4,36);limit(sideSize,9,18);
+    if(trayAction<ShowQuick||trayAction>ShowSettings)trayAction=ShowQuick;
+    for(size_t i=0;i<colorLimits.size();++i){
+        auto& a=colorLimits[i];
+        bool ordered=rules[i].low?(a[0]>a[1]&&a[1]>a[2]):(a[0]<a[1]&&a[1]<a[2]);
+        if(!ordered||std::min(a[0],a[2])<0||std::max(a[0],a[2])>rules[i].maximum)
+            a=rules[i].limits;
+    }
     limit(theme,0,2); limit(rate,0,4);
     for(int* i:{&upload,&download,&text,&background}) limit(*i,0,6);
     limit(display,0,999);limit(maxCpu,40,110);limit(maxGpu,40,110);limit(maxRam,10,100);

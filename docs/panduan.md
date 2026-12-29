@@ -1,4 +1,4 @@
-# Panduan TaskMeter 0.2.0
+# Panduan TaskMeter 0.3.0
 
 Monitor lokal untuk Windows 11 x64. Antarmuka memakai bahasa Inggris.
 
@@ -6,7 +6,7 @@ Monitor lokal untuk Windows 11 x64. Antarmuka memakai bahasa Inggris.
 
 1. Jika memakai ZIP, ekstrak semua isinya ke satu folder. Simpan ketiga EXE dan DLL bootstrap bersama.
 2. Buka **TaskMeter.exe**. Windows App Runtime 1.7 x64 diperlukan untuk jendela WinUI 3. Jika belum tersedia, pilih **Installer (x64)** di bagian [Windows App SDK 1.7](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-17).
-3. Tutup Settings dengan tombol X untuk tetap memantau lewat taskbar dan tray. Klik kiri ikon tray untuk membuka Metrics, klik kanan untuk menu. Ikon mungkin ada di menu ikon tersembunyi.
+3. Tutup Settings dengan tombol X untuk tetap memantau lewat taskbar dan tray. Klik kiri ikon tray untuk membuka Quick View, klik kanan untuk menu. Ikon mungkin ada di menu ikon tersembunyi.
 4. **Lock taskbar monitor** aktif secara default, sehingga klik pada indikator diteruskan ke Windows. Buka **Settings → Layout** atau klik kanan ikon tray untuk mengubah Lock. Jika Lock dimatikan, klik kiri indikator membuka Home dan klik kanan membuka menu. Pilih **Exit TaskMeter** di tray untuk menghentikan monitor dan proses pendampingnya.
 
 **Start with Windows** nonaktif secara default. Sakelar di System hanya mengubah entri TaskMeter milik pengguna saat ini di HKCU\Software\Microsoft\Windows\CurrentVersion\Run. Jika memindahkan folder, matikan fitur ini dahulu dan aktifkan kembali dari lokasi baru. Untuk menghapus aplikasi, matikan startup dan pilih Exit, lalu hapus folder hasil ekstraksi.
@@ -37,6 +37,16 @@ Klik ikon tray, buka **Sensors**, nyalakan **Read CPU temperature**, lalu klik *
 - Suhu, penggunaan dan VRAM GPU berasal dari GPU NVIDIA pertama melalui NVML dari driver yang terpasang. Pembacaan ini bisa membuat GPU diskret tetap aktif. Matikan Read NVIDIA sensors untuk menghentikannya. GPU Intel/AMD belum didukung.
 - **Notifications** menyediakan batas suhu CPU/GPU, pemakaian RAM, ruang kosong dan baterai. Peringatan nonaktif secara default. Windows dapat membatasi notifikasi. Jeda antarperingatan sejenis minimal 5 menit.
 - **System** mengatur refresh, startup dan reset. **About** membuka folder pengaturan. Perubahan disimpan otomatis di %LOCALAPPDATA%\TaskMeter\settings.json. Tidak ada pengiriman data atau riwayat aktivitas ke server.
+
+## Quick View dan warna otomatis
+
+Klik kiri ikon TaskMeter untuk melihat grafik penggunaan CPU dan GPU selama 60 detik terakhir, suhu, RAM, jaringan, ruang kosong drive dan baterai. Data grafik tersimpan sementara di memori. Garis terputus saat pemantauan dijeda atau data tidak tersedia. Tekan **Esc** atau klik di luar panel untuk menutupnya. Gunakan tombol roda gigi untuk membuka Settings atau **Open dashboard** untuk melihat detail.
+
+Klik **Task Manager** di bagian bawah Quick View untuk membuka Task Manager bawaan Windows. Pintasan yang sama juga tersedia di menu klik kanan ikon tray.
+
+Di **System → Tray click action**, pilih **Quick View**, **Dashboard** atau **Settings**. Ketiganya tetap tersedia lewat klik kanan.
+
+Di **Appearance → Smart colors**, pilih metrik dan atur ambang kuning, oranye serta merah. Warna suhu dan penggunaan berubah saat nilai mencapai atau melewati batas. Ruang kosong drive dan baterai menggunakan batas bawah. Peringatan warna baterai hanya berlaku saat laptop memakai daya baterai. Mengubah warna tidak memengaruhi pengaturan notifikasi.
 
 ## Cara kerja
 

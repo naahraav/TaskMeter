@@ -1,8 +1,122 @@
 #include "../src/overlay.h"
 #include "../src/reorder.h"
+#include "../src/quick_view.h"
 #include <cassert>
 #include <iostream>
 using namespace tmeter;
+void quickAndColors(){
+    Config c;Sample s;
+    assert(trayCommand(c.trayAction)==Quick);
+    assert(trayCommand(ShowDashboard)==Dashboard&&trayCommand(ShowSettings)==Open);
+    assert(trayCommand(99)==Quick);
+    c.trayAction=-30;c.colorLimits[0]={90,80,30};c.colorLimits[7]={1,2,3};c.validate();
+    assert(c.trayAction==ShowQuick&&c.colorLimits==defaultLimits());
+    for(auto& rule:rules)assert(!smartLevel(c,rule.metric,s));
+    s.cpuTemp=69;assert(reading(CpuTemp,c,s).a.level==0);
+    s.cpuTemp=70;assert(reading(CpuTemp,c,s).a.level==1);
+    s.cpuTemp=80;assert(reading(CpuTemp,c,s).a.level==2);
+    s.cpuTemp=90;assert(reading(CpuTemp,c,s).a.level==3);
+    c.colorLimits[0]={88,95,100};
+    s.gpuTemp=90;
+    assert(smartLevel(c,CpuTemp,s)==1&&smartLevel(c,GpuTemp,s)==3);
+    s.cpu=95;s.gpu=80;s.vram=90;s.memory=85;
+    auto ram=reading(Ram,c,s);
+    assert(ram.a.level==2&&ram.b.level==2);
+    s.memory=84.6;
+    assert(reading(Ram,c,s).a.value==L"85%"&&reading(Ram,c,s).a.level==2);
+    s.memory=84.4;
+    assert(reading(Ram,c,s).a.value==L"84%"&&reading(Ram,c,s).a.level==1);
+    assert(smartLevel(c,Cpu,s)==3&&smartLevel(c,Gpu,s)==1&&smartLevel(c,Vram,s)==2);
+    assert(ram.a.color(c,false,0)==levelColor(2,false)&&ram.a.color(c,true,0)==levelColor(2,true));
+    s.drive=c.drive;s.capacityBytes=120ull<<30;s.freeBytes=5ull<<30;
+    assert(!reading(Disk,c,s).a.level&&reading(Disk,c,s).b.level==3);
+    s.freeBytes++;assert(reading(Disk,c,s).b.level==2);
+    s.drive++;assert(!reading(Disk,c,s).b.level);
+    s.battery=10;s.power=BatteryState::OnBattery;
+    assert(smartLevel(c,Battery,s)==3);
+    s.power=BatteryState::Charging;
+    assert(!smartLevel(c,Battery,s)&&reading(Battery,c,s).a.color(c,false,0)==0x4ade80);
+    s.power=BatteryState::PluggedIn;
+    assert(!smartLevel(c,Battery,s)&&reading(Battery,c,s).a.color(c,false,0)==0xffffff);
+    c.enabled.fill(false);c.enabled[CpuTemp]=true;
+    assert(groups(c,s).front().a.level==1&&sideGroups(c,s,false).front().a.level==1);
+    c.smartColors=false;
+    assert(!groups(c,s).front().a.level&&!sideGroups(c,s,false).front().a.level);
+    QuickHistory history;
+    for(int i=1;i<=200;++i){s.stamp=i*500;history.add(s,500);}
+    assert(history.points.size()==121&&history.points.front().stamp==40000);
+    history.add(s,500);assert(history.points.size()==121);
+    s.paused=true;s.stamp+=500;history.add(s,500);assert(history.points.back().stamp==100000);
+    s.paused=false;history.add(s,500);assert(history.points.back().gap);
+    s.stamp+=70000;history.add(s,1000);assert(history.points.size()==1);
+    for(auto work:{RECT{0,0,1920,1032},RECT{-1366,122,-48,890},RECT{50,-800,350,-465}}){
+        for(auto edge:{Edge::Top,Edge::Right,Edge::Left,Edge::Bottom}){
+            auto b=quickBounds(work,{work.right+30,work.bottom+30},edge,144);
+            assert(b.left>work.left&&b.top>work.top&&b.bottom<work.bottom&&b.right<work.right);
+            assert(!IsRectEmpty(&b));
+            if(edge==Edge::Left)assert(b.left==work.left+15);
+            if(edge==Edge::Top)assert(b.top==work.top+15);
+            if(edge==Edge::Right)assert(b.right==work.right-15);
+            if(edge==Edge::Bottom)assert(b.bottom==work.bottom-15);
+        }
+    }
+}
+void quickWindow(){
+    Config c;Sample sample;
+    c.theme=1;
+    QuickView flyout(c,sample);
+    auto host=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"Test host",WS_POPUP,0,0,0,0,
+        nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    assert(host);
+    for(int i=1;i<=61;++i){
+        sample.stamp=i*1000;sample.cpu=20+10*std::sin(i*.7);sample.gpu=25+10*std::cos(i*.4);
+        flyout.update(false);
+    }
+    auto find=[]{
+        HWND h=nullptr;
+        while((h=FindWindowExW(nullptr,h,L"TaskMeter.QuickView",nullptr))){
+            DWORD pid{};GetWindowThreadProcessId(h,&pid);
+            if(pid==GetCurrentProcessId())break;
+        }
+        return h;
+    };
+    assert(!find());
+    assert(flyout.show(host,false));
+    auto h=find();assert(h&&IsWindowVisible(h));
+    for(int i=0;i<6;++i)assert(flyout.show(host,false)&&find()==h);
+    SendMessageW(h,WM_KEYDOWN,VK_ESCAPE,0);assert(!IsWindowVisible(h));
+    c.theme=2;
+    for(int action:{Open,Dashboard,TaskManagerAction}){
+        assert(flyout.show(host,true)&&find()==h);
+        if(action==Open)SendMessageW(h,WM_KEYDOWN,VK_TAB,0);
+        if(action==TaskManagerAction)for(int i=0;i<4;++i)SendMessageW(h,WM_KEYDOWN,VK_TAB,0);
+        SendMessageW(h,WM_KEYDOWN,VK_RETURN,0);
+        MSG m{};assert(PeekMessageW(&m,host,WM_COMMAND,WM_COMMAND,PM_REMOVE)&&m.wParam==action);
+        assert(!IsWindowVisible(h));
+    }
+    assert(flyout.show(host,false));
+    SendMessageW(h,WM_ACTIVATE,WA_INACTIVE,0);assert(!IsWindowVisible(h));
+    for(int action:{Dashboard,TaskManagerAction}){
+        assert(flyout.show(host,false));
+        RECT bounds{};GetClientRect(h,&bounds);
+        auto pt=MAKELPARAM(bounds.right*(action==Dashboard?1:3)/4,bounds.bottom*94/100);
+        SendMessageW(h,WM_LBUTTONDOWN,MK_LBUTTON,pt);
+        SendMessageW(h,WM_LBUTTONUP,0,pt);
+        MSG m{};assert(PeekMessageW(&m,host,WM_COMMAND,WM_COMMAND,PM_REMOVE)&&m.wParam==action);
+        assert(!IsWindowVisible(h));
+    }
+    TrayMenu menu;menu.show(host,c,false);
+    HWND popup=FindWindowW(L"TaskMeter.Flyout",nullptr);
+    DWORD popupPid{};GetWindowThreadProcessId(popup,&popupPid);
+    assert(popupPid==GetCurrentProcessId());
+    SendMessageW(popup,WM_KEYDOWN,VK_UP,0);
+    SendMessageW(popup,WM_KEYDOWN,VK_UP,0);
+    SendMessageW(popup,WM_KEYDOWN,VK_RETURN,0);
+    MSG m{};assert(PeekMessageW(&m,host,WM_COMMAND,WM_COMMAND,PM_REMOVE)&&m.wParam==TaskManagerAction);
+    DestroyWindow(popup);
+    DestroyWindow(host);
+    std::cout<<"Quick View: single window, reopen, close and navigation passed.\n";
+}
 void adaptiveLayout(){
     Config c;Sample sample;
     c.enabled.fill(true);c.enabled[Vram]=c.enabled[Uptime]=false;
@@ -109,6 +223,8 @@ void renderTransitions(){
     std::cout<<"TaskMeter: live layered window followed all four edges.\n";
 }
 int main(int argc,char** argv){
+    quickAndColors();
+    if(argc==2&&std::string_view(argv[1])=="--quick")quickWindow();
     if(argc==2&&std::string_view(argv[1])=="--render")renderTransitions();
     adaptiveLayout();
     Config c; Sample s;
@@ -158,7 +274,9 @@ int main(int argc,char** argv){
         assert(battery(AC_LINE_ONLINE,0,50).a.tone==LineTone::Battery);
         g=battery(AC_LINE_OFFLINE,BATTERY_FLAG_LOW,12);
         assert(frame.power==BatteryState::OnBattery&&g.b.value==L"On battery");
-        assert(g.a.color(cfg,false,0)==0xffffff);
+        assert(g.a.color(cfg,false,0)==levelColor(2,false));
+        cfg.smartColors=false;
+        assert(reading(Battery,cfg,frame).a.color(cfg,false,0)==0xffffff);
         assert(battery(AC_LINE_UNKNOWN,charging,79).a.tone==LineTone::Battery);
         assert(battery(AC_LINE_ONLINE,BATTERY_FLAG_UNKNOWN,80).a.value==L"N/A");
         assert(battery(AC_LINE_ONLINE,BATTERY_FLAG_NO_BATTERY,0).b.value.empty());

@@ -11,11 +11,23 @@ TaskMeter shows CPU and GPU temperatures, network speeds, memory usage, and batt
 1. Extract the `TaskMeter-*-x64.zip` release archive into a single folder. Keep all three executables and the DLL together.
 2. Run **TaskMeter.exe**. The Settings window requires **Windows App Runtime 1.7 x64**. If it's missing, select **Installer (x64)** under [Windows App SDK 1.7 on Microsoft's downloads page](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-17).
 3. Open **Metrics** and enable the readings you want. Drag the dotted handle on the left of a card to reorder it. The preview updates as you make changes.
-4. Close Settings with **X**. Left-click the TaskMeter icon in the system tray to reopen it. Right-click the icon to open the dashboard, pause monitoring, or select **Exit TaskMeter**.
+4. Close Settings with **X**. Left-click the tray icon for **Quick View**. Right-click it to open Settings, view the dashboard, pause monitoring, or select **Exit TaskMeter**.
 
 **Lock taskbar monitor** is on by default, so clicks pass through the readings to Windows. Turn it off under **Layout** to open the dashboard by clicking the readings.
 
 ![The Metrics page with a live taskbar preview, network speed units, and toggles for individual readings](docs/metrics.png)
+
+## Quick View and smart colors in 0.3.0
+
+**Quick View** shows the last 60 seconds of CPU and GPU utilization, current temperatures, memory, upload and download speeds, free disk space and battery status. The monitor keeps recent samples in memory while the panel is closed. Gaps reflect pauses or unavailable readings. Click the gear for Settings, choose **Open dashboard** for more detail, or press **Esc** to dismiss the panel. Use **Tab** and **Enter** to navigate by keyboard.
+
+Use **Task Manager** at the bottom of Quick View to open Windows Task Manager. The same shortcut is in the tray icon's right-click menu.
+
+Choose **System → Tray click action** to open Quick View, Dashboard or Settings on left-click. All three remain available from the right-click menu.
+
+![Quick View in dark mode with example readings and 60-second CPU and GPU graphs](docs/quick-view.png)
+
+Under **Appearance → Smart colors**, select a reading and adjust its yellow, orange and red thresholds. The taskbar, preview and Quick View share these rules. Temperature and usage colors change at or above each limit. Free disk space and battery colors change at or below each limit. Battery warnings only apply while running on battery power. You can disable smart colors without changing notification settings or the green charging indicator.
 
 ## Available metrics
 
@@ -96,6 +108,8 @@ Get-Content .\bin\probe.txt
 The smoke test opens each Settings page, switches between the four preview edges and checks metric reordering without saving changes. The probe writes a local report with the readings, taskbar coordinates, widget bounds and number of groups that fit on each display.
 
 After building the tests, run `.\.build\tests.exe --render` in a Windows desktop session to check the live overlay as a simulated taskbar moves between edges. The test uses an off-screen window and leaves Explorer in place.
+
+Run `.\.build\tests.exe --quick` to check that Quick View reuses one window, supports keyboard navigation and closes when it loses focus.
 
 With the monitor running and Settings closed, run `.\tests\settings-instance.ps1` to verify that rapid launches open one Settings window and subsequent requests reuse it.
 

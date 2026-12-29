@@ -42,7 +42,7 @@ inline ui::Grid columns(std::initializer_list<int> sizes){
     return g;
 }
 const wchar_t* titles[]={L"Home",L"Metrics",L"Layout",L"Typography",L"Appearance",L"Sensors",L"Notifications",L"System",L"About"};
-const wchar_t* keywords[]={L"dashboard overview charts statistics",L"network speed cpu gpu temperature usage memory disk battery uptime vram units drive",L"adaptive vertical horizontal left right top bottom position offset gap spacing divider taskbar compact lines lock click through pass clicks through display",L"font size weight text",L"theme color background contrast transparent dark light",L"cpu gpu nvidia provider temperature",L"alerts limits warning",L"start refresh interval windows",L"version license"};
+const wchar_t* keywords[]={L"dashboard overview charts statistics",L"network speed cpu gpu temperature usage memory disk battery uptime vram units drive",L"adaptive vertical horizontal left right top bottom position offset gap spacing divider taskbar compact lines lock click through pass clicks through display",L"font size weight text",L"theme smart colors thresholds background contrast transparent dark light",L"cpu gpu nvidia provider temperature",L"alerts limits warning",L"start refresh interval windows tray click action quick view dashboard",L"version license"};
 constexpr wchar_t icons[]={0xE80F,0xE9D9,0xE8A1,0xE8D2,0xE790,0xE950,0xEA8F,0xE7F4,0xE946};
 constexpr unsigned navColors[]={0xff965d,0x38cddb,0x549aff,0xad94ff,0xf494ad,0xb592ff,0xffc458,0x54a9ff,0x5fc7ff};
 constexpr wchar_t metricIcons[]={0xe701,0xe950,0xe7f4,0xe964,0xeda2,0xebaa,0xe9d9,0xe7f8,0xe964,0xe823};
@@ -60,6 +60,8 @@ struct Settings {
     ui::TextBox search{nullptr};
     x::DispatcherTimer timer;
     int page=-1,previewChoice=0;
+    size_t selectedRule=0;
+    bool updatingLimits=false;
     Edge lastEdge=Edge::Bottom;
     Edge previewEdge() const {
         return page==Layout&&previewChoice?static_cast<Edge>(previewChoice-1):currentEdge(c.display);
@@ -159,6 +161,14 @@ struct Settings {
         queue.TryEnqueue([this,w]{
             try {
                 for(int p=0;p<PageCount;++p)go(p);
+                go(Appearance);
+                auto saved=c;
+                c.smartColors=true;
+                for(size_t i=0;i<std::size(rules);++i){
+                    selectedRule=i;update();root.UpdateLayout();
+                    if(c.colorLimits!=saved.colorLimits)throw hresult_error(E_FAIL,L"Changed smart color limits");
+                }
+                c=saved;selectedRule=0;
                 go(Layout);
                 auto edges=find<ui::ComboBox>(L"PreviewEdge");
                 for(int i:{1,3,2,4,0}){
@@ -437,6 +447,7 @@ struct Settings {
     void go(int p);
     void metrics();
     void home();
+    void colorSettings();
     void rest();
 };
 #include "views.h"

@@ -26,6 +26,34 @@ inline constexpr const wchar_t* names[] = {L"Network speed",L"CPU temperature",L
 inline constexpr const wchar_t* fonts[] = {L"Segoe UI Variable Text", L"Segoe UI", L"Consolas",L"Arial",L"Cascadia Mono"};
 inline constexpr int rates[] = {500,1000,2000,5000,10000};
 inline constexpr unsigned accents[] = {0x70d5ff,0x6ee7b7,0xffba73,0xcca7ff,0xff8fa8,0xffffff,0x222222};
+enum TrayAction { ShowQuick, ShowDashboard, ShowSettings };
+struct ColorRule {
+    Metric metric;
+    const wchar_t* title;
+    int maximum;
+    bool low;
+    std::array<int,3> limits;
+};
+inline constexpr ColorRule rules[]={
+    {CpuTemp,L"CPU temperature (°C)",120,false,{70,80,90}},
+    {GpuTemp,L"GPU temperature (°C)",120,false,{70,80,90}},
+    {Cpu,L"CPU usage (%)",100,false,{75,85,95}},
+    {Gpu,L"GPU usage (%)",100,false,{75,85,95}},
+    {Ram,L"Memory usage (%)",100,false,{75,85,95}},
+    {Vram,L"Video memory usage (%)",100,false,{75,85,95}},
+    {Disk,L"Free disk space (GB)",9999,true,{30,15,5}},
+    {Battery,L"Battery level (%)",100,true,{30,20,10}}
+};
+inline constexpr auto defaultLimits(){
+    std::array<std::array<int,3>,std::size(rules)> result{};
+    for(size_t i=0;i<result.size();++i)result[i]=rules[i].limits;
+    return result;
+}
+inline constexpr unsigned levelColor(int level,bool bright){
+    constexpr unsigned darkText[]={0x805d00,0xaf4b00,0xc42b1c};
+    constexpr unsigned lightText[]={0xffde65,0xffa45c,0xff7979};
+    return bright?darkText[level-1]:lightText[level-1];
+}
 struct Config {
     std::array<int,Count> order{0,1,2,3,4,5,6,7,8,9};
     std::array<bool,Count> enabled{true,true,true,true,true};
@@ -36,6 +64,9 @@ struct Config {
     int drive=2, position=0, offset=12, vertical=0, gap=12, font=0, size=12, weight=1;
     int sidePosition=0, sideOffset=6, sideGap=6, sideSize=12;
     bool sideDividers=true, sideDetails=false;
+    int trayAction=ShowQuick;
+    bool smartColors=true;
+    decltype(defaultLimits()) colorLimits=defaultLimits();
     int theme=0, rate=1, upload=1, download=0, text=5, background=6, display=0;
     int maxCpu=90, maxGpu=85, maxRam=90, minDisk=10, minBattery=15;
     void validate();
@@ -180,12 +211,45 @@ inline wstring speed(double rate,bool bytes){
     return number(rate,L"",i&&rate<100?1:0)+L" "+std::array{L"",L"k",L"M",L"G",L"T"}[i]+(bytes?L"B/s":L"bps");
 }
 enum class LineTone { Normal, Upload, Download, Battery, Charging };
+inline int smartLevel(const Config& c,int id,const Sample& s){
+    if(!c.smartColors)return 0;
+    double value;
+    switch(id){
+        case CpuTemp:value=s.cpuTemp;break;
+        case GpuTemp:value=s.gpuTemp;break;
+        case Cpu:value=s.cpu;break;
+        case Gpu:value=s.gpu;break;
+        case Ram:value=s.memory;break;
+        case Vram:value=s.vram;break;
+        case Disk:
+            if(s.drive!=c.drive||!s.capacityBytes)return 0;
+            value=s.freeBytes/GB;break;
+        case Battery:
+            if(s.power!=BatteryState::OnBattery)return 0;
+            value=s.battery;break;
+        default:return 0;
+    }
+    if(!std::isfinite(value)||value<0)return 0;
+    // Match the whole numbers printed by number(). Keep disk comparisons
+    // byte-accurate because Explorer uses variable units and precision.
+    if(id!=Disk)value=std::nearbyint(value);
+    for(size_t i=0;i<std::size(rules);++i)if(rules[i].metric==id){
+        for(int j=2;j>=0;--j){
+            auto limit=c.colorLimits[i][j];
+            if(rules[i].low?value<=limit:value>=limit)return j+1;
+        }
+        break;
+    }
+    return 0;
+}
 struct Line {
     wstring label, value;
     LineTone tone=LineTone::Normal;
+    int level=0;
     bool networkRate() const {return tone==LineTone::Upload||tone==LineTone::Download;}
     unsigned color(const Config& c,bool bright,unsigned normal) const {
         if(tone==LineTone::Charging)return bright?0x08783a:0x4ade80;
+        if(level)return levelColor(level,bright);
         if(tone==LineTone::Battery)return bright?0x15191f:0xffffff;
         if(!networkRate())return normal;
         unsigned rgb=accents[tone==LineTone::Upload?c.upload:c.download];
@@ -193,7 +257,7 @@ struct Line {
     }
 };
 struct Group {Line a,b;};
-inline Group reading(int id,const Config& c,const Sample& s){
+inline Group rawReading(int id,const Config& c,const Sample& s){
     switch(id){
         case Network: return {{L"↑",speed(s.up,c.bytes),LineTone::Upload},{L"↓",speed(s.down,c.bytes),LineTone::Download}};
         case CpuTemp:return {{L"CPU",number(s.cpuTemp,L"°C")},{}};
@@ -216,6 +280,13 @@ inline Group reading(int id,const Config& c,const Sample& s){
         case Uptime:return {{L"Up",to_wstring(s.uptime/3600)+L"h "+to_wstring(s.uptime/60%60)+L"m"},{}};
         default:return {};
     }
+}
+inline Group reading(int id,const Config& c,const Sample& s){
+    auto g=rawReading(id,c,s);
+    auto level=smartLevel(c,id,s);
+    if(id!=Disk)g.a.level=level;
+    if(id==Disk||id==Ram||id==Vram)g.b.level=level;
+    return g;
 }
 inline std::vector<Group> groups(const Config& c,const Sample& s){
     std::vector<Group> out;

@@ -1,15 +1,20 @@
 #pragma once
+#include "model.h"
+#include <dwmapi.h>
 #include <windowsx.h>
 namespace tmeter {
-enum Action { Dashboard=100,Open,Toggle,ToggleLock,Pause,EditLayout,EditTheme,Quit };
+enum Action { Quick=99,Dashboard,Open,Toggle,ToggleLock,Pause,EditLayout,EditTheme,TaskManagerAction,Quit };
+inline Action trayCommand(int choice){
+    return choice==ShowDashboard?Dashboard:choice==ShowSettings?Open:Quick;
+}
 class TrayMenu {
-    static constexpr int count=Quit-Dashboard+1;
+    static constexpr int count=Quit-Quick+1;
     HWND win=nullptr,owner=nullptr;
     int selected=-1;
     bool white=false,shown=true,locked=true,paused=false;
     float dpi=1;
     int px(int n)const{return int(n*dpi+.5f);}
-    int y(int i)const{return px(70+36*i+(i>=2?10:0)+(i==count-1?10:0));}
+    int y(int i)const{return px(70+36*i+(i>=3?10:0)+(i==count-1?10:0));}
     int hit(int my)const{
         for(int i=0;i<count;++i) if(my>=y(i)&&my<y(i)+px(36))return i;
         return -1;
@@ -36,12 +41,12 @@ class TrayMenu {
         label(57,px(34),10,paused?RGB(241,167,53):RGB(31,201,132),L"●");
         label(71,px(31),13,secondary,paused?L"Monitoring paused":L"Monitoring active");
         auto hl=CreateSolidBrush(color);
-        for(int top:{y(0),y(2),y(count-1)}){
+        for(int top:{y(0),y(3),y(count-1)}){
             int h=top-px(5);
             RECT line{px(10),h,r.right-px(10),h+1};FillRect(dc,&line,hl);
         }
-        const wchar_t* labels[]={L"Open dashboard",L"Settings",L"Show taskbar monitor",L"Lock taskbar monitor",paused?L"Resume monitoring":L"Pause monitoring",L"Layout",L"Appearance",L"Exit TaskMeter"};
-        const wchar_t* icons[]={L"\uE80F",L"\uE713",shown?L"\uE73E":L"",locked?L"\uE73E":L"",paused?L"\uE768":L"\uE769",L"\uE8A1",L"\uE790",L"\uE7E8"};
+        const wchar_t* labels[]={L"Quick View",L"Open dashboard",L"Settings",L"Show taskbar monitor",L"Lock taskbar monitor",paused?L"Resume monitoring":L"Pause monitoring",L"Layout",L"Appearance",L"Task Manager",L"Exit TaskMeter"};
+        const wchar_t* icons[]={L"\uE9D9",L"\uE80F",L"\uE713",shown?L"\uE73E":L"",locked?L"\uE73E":L"",paused?L"\uE768":L"\uE769",L"\uE8A1",L"\uE790",L"\uE9D2",L"\uE7E8"};
         static_assert(std::size(labels)==count && std::size(icons)==count);
         for(int i=0;i<count;++i){
             int top=y(i);
@@ -59,7 +64,7 @@ class TrayMenu {
     }
     void choose(int i){
         ShowWindow(win,SW_HIDE);
-        if(i>=0)PostMessageW(owner,WM_COMMAND,Dashboard+i,0);
+        if(i>=0)PostMessageW(owner,WM_COMMAND,Quick+i,0);
     }
     static LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
         auto a=(TrayMenu*)GetWindowLongPtrW(h,GWLP_USERDATA);
@@ -96,8 +101,17 @@ public:
         BOOL dark=!white;DwmSetWindowAttribute(win,DWMWA_USE_IMMERSIVE_DARK_MODE,&dark,sizeof(dark));
         DWM_WINDOW_CORNER_PREFERENCE round=DWMWCP_ROUND;DwmSetWindowAttribute(win,DWMWA_WINDOW_CORNER_PREFERENCE,&round,sizeof(round));
         POINT p;GetCursorPos(&p);
-        MONITORINFO mi{sizeof(mi)};GetMonitorInfoW(MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST),&mi);
+        auto display=MonitorFromPoint(p,MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi{sizeof(mi)};if(!GetMonitorInfoW(display,&mi))return;
         dpi=GetDpiForWindow(h)/96.f;
+        for(auto& item:taskbars())if(MonitorFromWindow(item.window,MONITOR_DEFAULTTONULL)==display){
+            dpi=GetDpiForWindow(item.window)/96.f;break;
+        }
+        // Keep every action reachable on small, scaled displays.
+        float fitX=(mi.rcWork.right-mi.rcWork.left-14)/260.f;
+        float fitY=(mi.rcWork.bottom-mi.rcWork.top-14)/(70+36*(count-1)+20+45.f);
+        dpi=std::min({dpi,fitX,fitY});
+        if(dpi<=0)return;
         int width=px(260),height=y(count-1)+px(45);
         int x=std::clamp(int(p.x-width/2),int(mi.rcWork.left+6),int(mi.rcWork.right-width-6));
         int y=std::clamp(int(p.y-height-6),int(mi.rcWork.top+6),int(mi.rcWork.bottom-height-6));
