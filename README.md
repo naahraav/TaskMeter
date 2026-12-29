@@ -97,4 +97,6 @@ The smoke test opens each Settings page, switches between the four preview edges
 
 After building the tests, run `.\.build\tests.exe --render` in a Windows desktop session to check the live overlay as a simulated taskbar moves between edges. The test uses an off-screen window and leaves Explorer in place.
 
+With the monitor running and Settings closed, run `.\tests\settings-instance.ps1` to verify that rapid launches open one Settings window and subsequent requests reuse it.
+
 The monitor uses C++20, Win32, Direct2D, and DirectWrite. Settings uses WinUI 3 and XAML. See [third-party notices](THIRD-PARTY.txt) for dependency and license information.

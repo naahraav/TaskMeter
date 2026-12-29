@@ -90,13 +90,41 @@ struct App : x::ApplicationT<App,mark::IXamlMetadataProvider>{
         }catch(const hresult_error& e){logError(e.message().c_str());ExitProcess(3);}
     }
 };
+// FindWindow alone misses the interval between starting Settings and creating
+// its WinUI event window. Elect one owner before bootstrapping the runtime.
+class SettingsInstance {
+    winrt::handle mutex;
+    bool owned=false;
+public:
+    bool acquire(int page){
+        mutex.attach(CreateMutexW(nullptr,FALSE,L"Local\\TaskMeter.Settings.Instance.1"));
+        if(!mutex)throw_last_error();
+        auto deadline=GetTickCount64()+10000;
+        for(;;){
+            if(auto target=FindWindowW(SettingsClass,nullptr)){
+                DWORD pid=0;GetWindowThreadProcessId(target,&pid);
+                if(pid)AllowSetForegroundWindow(pid);
+                if(PostMessageW(target,Navigate,page,0))return false;
+            }
+            if(owned)return true;
+            // Only a secondary process waits. A normal close or a crashed
+            // owner releases the mutex so a pending request can take over.
+            DWORD result=WaitForSingleObject(mutex.get(),40);
+            if(result==WAIT_FAILED)throw_last_error();
+            owned=result==WAIT_OBJECT_0||result==WAIT_ABANDONED;
+            if(!owned&&GetTickCount64()>=deadline)return false;
+        }
+    }
+    ~SettingsInstance(){if(owned)ReleaseMutex(mutex.get());}
+};
 int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR cmd,int){
     smoke=wcsstr(cmd,L"--smoke")!=nullptr;
     if(*cmd>=L'0' && *cmd<=L'8') firstPage=*cmd-L'0';
+    SettingsInstance instance;
     if(!smoke){
-        if(auto old=FindWindowW(SettingsClass,nullptr)){
-            PostMessageW(old,Navigate,firstPage,0);return 0;
-        }
+        try {
+            if(!instance.acquire(firstPage))return 0;
+        }catch(const hresult_error& e){logError(e.message().c_str());return 1;}
         if(!FindWindowW(HostClass,nullptr)) launch(L"TaskMeter.exe",L"--background");
     }
     if(FAILED(MddBootstrapInitialize(0x00010007,nullptr,{}))){

@@ -76,7 +76,11 @@ struct Settings {
         auto self=reinterpret_cast<Settings*>(GetWindowLongPtrW(h,GWLP_USERDATA));
         if(self){
             if(m==Navigate&&w<PageCount){
-                self->search.Text(L"");self->go(int(w));ShowWindow(self->hwnd,SW_RESTORE);SetForegroundWindow(self->hwnd);return 0;
+                if(self->page!=int(w)||!self->search.Text().empty()){
+                    self->search.Text(L"");self->go(int(w));
+                }
+                if(IsIconic(self->hwnd))ShowWindow(self->hwnd,SW_RESTORE);
+                SetForegroundWindow(self->hwnd);return 0;
             }
             if(m==SampleReady){
                 if(self->page>=0&&!self->navigating&&self->read())self->update();
@@ -95,11 +99,6 @@ struct Settings {
         int w=std::min(int(work.right-work.left-12),int(1080*scale));
         int h=std::min(int(work.bottom-work.top-12),int(755*scale));
         SetWindowPos(hwnd,nullptr,(work.left+work.right-w)/2,(work.top+work.bottom-h)/2,w,h,SWP_NOZORDER);
-        if(!smoke){
-            WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=SettingsClass;cls.lpfnWndProc=proc;
-            RegisterClassW(&cls);events=CreateWindowExW(WS_EX_TOOLWINDOW,SettingsClass,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,cls.hInstance,nullptr);
-            SetWindowLongPtrW(events,GWLP_USERDATA,(LONG_PTR)this);
-        }
         nav=find<ui::ListView>(L"Navigation");rows=find<ui::StackPanel>(L"Rows");
         search=find<ui::TextBox>(L"Search");
         auto edges=find<ui::ComboBox>(L"PreviewEdge");
@@ -134,6 +133,14 @@ struct Settings {
         });
         root.ActualThemeChanged([this](auto&&,auto&&){titleColors();});
         read();go(firstPage);
+        // Publish the navigation endpoint only after all page controls exist.
+        if(!smoke){
+            WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=SettingsClass;cls.lpfnWndProc=proc;
+            if(!RegisterClassW(&cls))throw_last_error();
+            events=CreateWindowExW(WS_EX_TOOLWINDOW,SettingsClass,L"",WS_POPUP,0,0,0,0,nullptr,nullptr,cls.hInstance,nullptr);
+            if(!events)throw_last_error();
+            SetWindowLongPtrW(events,GWLP_USERDATA,(LONG_PTR)this);
+        }
         timer.Interval(std::chrono::milliseconds(1000));
         // Recover from a missed notification and keep sensor access timeouts current.
         timer.Tick([this](auto&&,auto&&){
