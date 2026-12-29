@@ -53,7 +53,7 @@ if ($Target -in 'all','settings') {
     if ($LASTEXITCODE) {throw 'WinUI build failed'}
 }
 if ($Target -in 'all','test') {
-    cl.exe @flags tests\tests.cpp /Fe:.build\tests.exe @link /SUBSYSTEM:CONSOLE
+    cl.exe @flags tests\tests.cpp /Fe:.build\tests.exe @link /SUBSYSTEM:CONSOLE d2d1.lib dwrite.lib
     if ($LASTEXITCODE) {throw 'Test compilation failed'}
     & .\.build\tests.exe
     if ($LASTEXITCODE) {throw 'Tests failed'}

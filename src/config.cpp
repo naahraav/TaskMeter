@@ -9,7 +9,8 @@ using json=nlohmann::json;
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(Config,order,enabled,shown,bytes,dividers,transparent,locked,
     nvidia,cpuSensor,compact,autoContrast,warnCpu,warnGpu,warnRam,warnDisk,warnBattery,
     drive,position,offset,vertical,gap,font,size,weight,theme,rate,upload,download,text,background,
-    maxCpu,maxGpu,maxRam,minDisk,minBattery,display,askSensors)
+    maxCpu,maxGpu,maxRam,minDisk,minBattery,display,askSensors,
+    sidePosition,sideOffset,sideGap,sideSize,sideDividers,sideDetails)
 
 fs::path configPath(){
     PWSTR path=nullptr;
@@ -25,6 +26,7 @@ void Config::validate(){
     auto limit=[](int& x,int a,int b){x=std::clamp(x,a,b);};
     limit(drive,0,25); limit(position,0,1); limit(offset,0,600); limit(vertical,-8,8);
     limit(gap,4,36); limit(font,0,4); limit(size,9,18); limit(weight,0,2);
+    limit(sidePosition,0,1);limit(sideOffset,0,600);limit(sideGap,4,36);limit(sideSize,9,18);
     limit(theme,0,2); limit(rate,0,4);
     for(int* i:{&upload,&download,&text,&background}) limit(*i,0,6);
     limit(display,0,999);limit(maxCpu,40,110);limit(maxGpu,40,110);limit(maxRam,10,100);

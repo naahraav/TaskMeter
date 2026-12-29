@@ -1,4 +1,4 @@
-# Panduan TaskMeter 0.1.5
+# Panduan TaskMeter 0.2.0
 
 Monitor lokal untuk Windows 11 x64. Antarmuka memakai bahasa Inggris.
 
@@ -29,7 +29,9 @@ Klik ikon tray, buka **Sensors**, nyalakan **Read CPU temperature**, lalu klik *
 - **Disk activity and free space** menampilkan aktivitas dan ruang kosong drive yang dipilih. Home juga menampilkan kapasitasnya. TaskMeter memakai format ukuran Windows seperti File Explorer. Batas peringatan diperiksa dalam byte.
 - **Battery** menampilkan BAT dan persentase berwarna hijau saat Windows melaporkan baterai sedang diisi. Setelah penuh atau pengisian berhenti pada batas laptop (misalnya 80%), teks kembali putih pada latar gelap atau gelap pada latar terang. AC power berarti adaptor terhubung. TaskMeter tidak mengubah batas pengisian.
 - **Metrics** mengatur tampilan dan urutan 10 jenis pembacaan. Tarik pegangan titik di kiri kartu untuk mengubah urutan. Tahan di tepi atas atau bawah daftar saat menyeret untuk menggulir. Lepaskan di dalam daftar untuk menyimpan, atau di luar daftar untuk membatalkan. Anda juga bisa membuka kartu dan memakai panah naik dan turun. Pilih bit atau byte per detik di Network speed. Pilih drive lokal di Disk.
-- **Layout** memilih layar yang punya taskbar, posisi prioritas, offset, jarak, satu atau dua baris serta garis pemisah. Jika layar tidak tersedia, aplikasi memakai taskbar utama. Buka ulang Layout setelah mengubah susunan monitor.
+- **Layout** mengikuti posisi taskbar pada layar pilihan. **Follow Windows** menampilkan posisi saat ini. Pilih **Top**, **Bottom**, **Left** atau **Right** untuk melihat pratinjau dan mengedit pengaturan tanpa memindahkan taskbar Windows. Jika layar terputus, TaskMeter beralih ke layar utama.
+- **Horizontal taskbar** berlaku untuk sisi atas dan bawah. Pilih satu atau dua baris, lalu atur posisi kiri atau kanan. **Vertical taskbar** berlaku untuk sisi kiri dan kanan. Angka ditumpuk dengan teks tetap tegak. Pilih posisi atas atau bawah. **Extra details** menambahkan pemakaian memori dalam GB, ruang kosong drive dan sumber daya saat ada ruang. Satuan jaringan disingkat menjadi **b** untuk bit per detik dan **B** untuk byte per detik.
+- Jarak, garis pemisah, offset dan ukuran huruf disimpan terpisah untuk kedua orientasi. Jika ruang terbatas, TaskMeter mengutamakan metrik teratas di **Metrics**. Metrik lainnya muncul kembali saat ruang bertambah.
 - **Typography** dan **Appearance** mengatur huruf, tema, palet, transparansi dan kontras. Pratinjau memakai data lokal dengan ilustrasi latar bawaan. Ukuran akhir mengikuti DPI dan ruang taskbar.
 - **Sensors** mengatur akses serta menampilkan sumber suhu CPU, detail core, kipas yang didukung dan GPU.
 - Suhu, penggunaan dan VRAM GPU berasal dari GPU NVIDIA pertama melalui NVML dari driver yang terpasang. Pembacaan ini bisa membuat GPU diskret tetap aktif. Matikan Read NVIDIA sensors untuk menghentikannya. GPU Intel/AMD belum didukung.

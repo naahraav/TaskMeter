@@ -42,7 +42,7 @@ inline ui::Grid columns(std::initializer_list<int> sizes){
     return g;
 }
 const wchar_t* titles[]={L"Home",L"Metrics",L"Layout",L"Typography",L"Appearance",L"Sensors",L"Notifications",L"System",L"About"};
-const wchar_t* keywords[]={L"dashboard overview charts statistics",L"network speed cpu gpu temperature usage memory disk battery uptime vram units drive",L"position offset gap spacing divider taskbar compact lines lock click through pass clicks through display",L"font size weight text",L"theme color background contrast transparent dark light",L"cpu gpu nvidia provider temperature",L"alerts limits warning",L"start refresh interval windows",L"version license"};
+const wchar_t* keywords[]={L"dashboard overview charts statistics",L"network speed cpu gpu temperature usage memory disk battery uptime vram units drive",L"adaptive vertical horizontal left right top bottom position offset gap spacing divider taskbar compact lines lock click through pass clicks through display",L"font size weight text",L"theme color background contrast transparent dark light",L"cpu gpu nvidia provider temperature",L"alerts limits warning",L"start refresh interval windows",L"version license"};
 constexpr wchar_t icons[]={0xE80F,0xE9D9,0xE8A1,0xE8D2,0xE790,0xE950,0xEA8F,0xE7F4,0xE946};
 constexpr unsigned navColors[]={0xff965d,0x38cddb,0x549aff,0xad94ff,0xf494ad,0xb592ff,0xffc458,0x54a9ff,0x5fc7ff};
 constexpr wchar_t metricIcons[]={0xe701,0xe950,0xe7f4,0xe964,0xeda2,0xebaa,0xe9d9,0xe7f8,0xe964,0xe823};
@@ -59,7 +59,12 @@ struct Settings {
     ui::StackPanel rows{nullptr};
     ui::TextBox search{nullptr};
     x::DispatcherTimer timer;
-    int page=-1;
+    int page=-1,previewChoice=0;
+    Edge lastEdge=Edge::Bottom;
+    Edge previewEdge() const {
+        return page==Layout&&previewChoice?static_cast<Edge>(previewChoice-1):currentEdge(c.display);
+    }
+    bool sidePreview() const {return lastEdge==Edge::Left||lastEdge==Edge::Right;}
     ULONGLONG requestedAt=0;
     DWORD sensorError=0;
     bool navigating=false;
@@ -97,6 +102,16 @@ struct Settings {
         }
         nav=find<ui::ListView>(L"Navigation");rows=find<ui::StackPanel>(L"Rows");
         search=find<ui::TextBox>(L"Search");
+        auto edges=find<ui::ComboBox>(L"PreviewEdge");
+        for(auto name:{L"Follow Windows",L"Bottom",L"Top",L"Left",L"Right"})
+            edges.Items().Append(box_value(hstring(name)));
+        edges.SelectedIndex(0);
+        edges.SelectionChanged([this](Inspect const& sender,auto&&){
+            int i=sender.as<ui::ComboBox>().SelectedIndex();
+            if(i<0||i>4)return;
+            previewChoice=i;
+            if(!navigating&&page==Layout)update();
+        });
         mountain();
         fillNav(L"");
         nav.SelectionChanged([this](auto&&,auto&&){
@@ -121,7 +136,9 @@ struct Settings {
         read();go(firstPage);
         timer.Interval(std::chrono::milliseconds(1000));
         // Recover from a missed notification and keep sensor access timeouts current.
-        timer.Tick([this](auto&&,auto&&){if(read()||page==Sensors)update();});
+        timer.Tick([this](auto&&,auto&&){
+            if(read()||page==Sensors||(page>=Metrics&&page<=Appearance&&previewEdge()!=lastEdge))update();
+        });
         timer.Start();
         root.KeyDown([this](auto&&,x::Input::KeyRoutedEventArgs const& e){
             if(metricList.pointer&&e.Key()==Windows::System::VirtualKey::Escape){
@@ -135,6 +152,20 @@ struct Settings {
         queue.TryEnqueue([this,w]{
             try {
                 for(int p=0;p<PageCount;++p)go(p);
+                go(Layout);
+                auto edges=find<ui::ComboBox>(L"PreviewEdge");
+                for(int i:{1,3,2,4,0}){
+                    edges.SelectedIndex(i);
+                    root.UpdateLayout();
+                    auto expected=i?static_cast<Edge>(i-1):currentEdge(c.display);
+                    bool side=expected==Edge::Left||expected==Edge::Right;
+                    auto strip=find<Element>(L"SidePreview"),wide=find<Element>(L"HorizontalPreview");
+                    if(lastEdge!=expected||(strip.Visibility()==Visible::Visible)!=side||
+                       (wide.Visibility()==Visible::Visible)==side||
+                       (side&&(ui::Grid::GetColumn(strip)!=(expected==Edge::Right?2:0)||strip.ActualHeight()<=0))||
+                       (!side&&ui::Grid::GetRow(find<Element>(L"PreviewBar"))!=(expected==Edge::Top?0:1)))
+                        throw hresult_error(E_FAIL,L"Invalid taskbar preview "+to_wstring(i));
+                }
                 go(Metrics);
                 const auto original=c.order;
                 auto verify=[this]{
@@ -236,7 +267,60 @@ struct Settings {
         caption.ButtonInactiveBackgroundColor(clear);
         caption.ButtonHoverBackgroundColor(ink(bright?0:0xffffff,30).Color());
     }
+    void previewSide(bool bright,Brush const& base,const wchar_t* time){
+        bool right=lastEdge==Edge::Right,bottom=c.sidePosition==1;
+        auto strip=find<ui::Border>(L"SidePreview");
+        ui::Grid::SetColumn(strip,right?2:0);
+        strip.Margin({right?16.:0.,0,right?0.:16.,0});
+        strip.Background(find<ui::Grid>(L"PreviewBar").Background());
+        auto clock=find<ui::TextBlock>(L"SideClock");
+        clock.Text(time);clock.Foreground(base);
+        for(auto name:{L"SideSearch",L"SideApps"})find<ui::FontIcon>(name).Foreground(base);
+        auto view=find<ui::Viewbox>(L"SideView");
+        auto iconsPanel=find<ui::StackPanel>(L"SideIcons");
+        auto defs=find<ui::Grid>(L"SideGrid").RowDefinitions();
+        ui::Grid::SetRow(view,bottom?1:0);
+        ui::Grid::SetRow(iconsPanel,bottom?0:1);
+        defs.GetAt(bottom?1:0).Height({1.,x::GridUnitType::Star});
+        defs.GetAt(bottom?0:1).Height({1.,x::GridUnitType::Auto});
+        view.VerticalAlignment(bottom?Vertical::Bottom:Vertical::Top);
+        double inset=std::min(48,c.sideOffset);
+        view.Margin({0,bottom?0.:inset,0,bottom?inset:0.});
+        auto p=find<ui::StackPanel>(L"SideReadings");
+        p.Children().Clear();p.Spacing(c.sideDividers?(c.sideGap-1)*.5:c.sideGap);
+        auto items=sideGroups(c,s,c.sideDetails);
+        if(!c.shown||items.empty()){
+            auto t=label(c.shown?L"No metrics":L"Hidden",11);t.Foreground(base);p.Children().Append(t);return;
+        }
+        unsigned val=c.autoContrast?(bright?0x15191f:0xf9fafc):accents[c.text];
+        unsigned key=c.autoContrast?(bright?0x424752:0xcbd3df):val;
+        for(auto& g:items){
+            if(p.Children().Size()&&c.sideDividers){
+                ui::Border divider;divider.Width(36);divider.Height(1);divider.Background(base);
+                divider.Opacity(.29);p.Children().Append(divider);
+            }
+            ui::StackPanel box;
+            auto add=[&](const wstring& str,unsigned color){
+                if(str.empty())return;
+                auto t=label(str,c.sideSize,400+c.weight*150);
+                t.FontFamily(media::FontFamily(fonts[c.font]));
+                t.HorizontalAlignment(Horizontal::Center);t.Foreground(ink(color));box.Children().Append(t);
+            };
+            for(auto l:{&g.a,&g.b}){
+                add(l->label,l->color(c,bright,key));
+                add(l->value,l->color(c,bright,val));
+            }
+            p.Children().Append(box);
+        }
+    }
     void preview(){
+        lastEdge=previewEdge();
+        static constexpr const wchar_t* edges[]={L"Bottom",L"Top",L"Left",L"Right"};
+        find<ui::TextBlock>(L"PreviewTitle").Text(wstring(L"Taskbar preview · ")+edges[int(lastEdge)]);
+        show(find<Element>(L"SidePreview"),sidePreview());
+        show(find<Element>(L"HorizontalPreview"),!sidePreview());
+        ui::Grid::SetRow(find<Element>(L"Sky"),lastEdge==Edge::Top?1:0);
+        ui::Grid::SetRow(find<Element>(L"PreviewBar"),lastEdge==Edge::Top?0:1);
         bool bright=c.transparent?light(c):c.background==5;
         auto p=find<ui::StackPanel>(L"Readings");
         auto bar=find<ui::Grid>(L"PreviewBar");
@@ -252,6 +336,7 @@ struct Settings {
         auto clock=find<ui::TextBlock>(L"Clock");clock.Foreground(base);
         SYSTEMTIME now{};GetLocalTime(&now);wchar_t time[64],date[64];
         GetTimeFormatW(LOCALE_USER_DEFAULT,TIME_NOSECONDS,&now,nullptr,time,64);
+        if(sidePreview()){previewSide(bright,base,time);return;}
         GetDateFormatW(LOCALE_USER_DEFAULT,DATE_SHORTDATE,&now,nullptr,date,64);
         clock.Text(wstring(time)+L"\n"+date);
         p.Children().Clear();p.Spacing(c.gap/2.);

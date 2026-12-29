@@ -8,6 +8,16 @@ struct Bar {
     std::vector<Space> used;
     UINT dpi=96;
     bool valid=false;
+    bool side() const {return isSide(area);}
+    int start() const {return side()?area.top:area.left;}
+    int end() const {return side()?area.bottom:area.right;}
+    int thickness() const {return side()?area.right-area.left:area.bottom-area.top;}
+    void reserve(const RECT& r,int margin=3){
+        RECT hit{};
+        if(!IntersectRect(&hit,&area,&r))return;
+        int begin=side()?hit.top:hit.left,finish=side()?hit.bottom:hit.right;
+        used.emplace_back(std::max(start(),begin-margin),std::min(end(),finish+margin));
+    }
 };
 
 // Explorer can publish an empty UI Automation tree while it rebuilds its buttons.
@@ -27,6 +37,10 @@ inline bool fillsMonitor(const RECT& window,const RECT& screen){
     return window.left<=screen.left && window.top<=screen.top &&
            window.right>=screen.right && window.bottom>=screen.bottom;
 }
+inline POINT barPoint(const RECT& bounds,int quarter){
+    int x=isSide(bounds)?2:quarter,y=isSide(bounds)?quarter:2;
+    return {bounds.left+(bounds.right-bounds.left)*x/4,bounds.top+(bounds.bottom-bounds.top)*y/4};
+}
 
 inline bool fullscreenOverBar(HWND task, const RECT& bounds){
     HWND fg=GetForegroundWindow();
@@ -42,7 +56,7 @@ inline bool fullscreenOverBar(HWND task, const RECT& bounds){
     // A maximized window or the shell may have a screen-sized rectangle even
     // though the taskbar remains interactive. Check the actual hit target.
     for(int i:{1,2,3}){
-        POINT p{bounds.left+(bounds.right-bounds.left)*i/4,(bounds.top+bounds.bottom)/2};
+        POINT p=barPoint(bounds,i);
         if(GetAncestor(WindowFromPoint(p),GA_ROOT)!=fg)return false;
     }
     return true;

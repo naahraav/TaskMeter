@@ -38,11 +38,17 @@ struct Monitor {
                 Config c;bool pause=false;
                 {std::lock_guard guard(mutex);if(stop)break;c=requested;pause=hold;}
                 auto now=GetTickCount64();
-                bool freshBar=reset||now>=nextBar;
+                // Detect a position change even if Explorer sends no settings
+                // notification. Only rescan UI Automation on a change or timeout.
+                RECT live{};
+                HWND task=area.current.window;
+                bool moved=task&&(!GetWindowRect(task,&live)||!EqualRect(&live,&area.current.area)
+                                ||GetDpiForWindow(task)!=area.current.dpi);
+                bool freshBar=reset||moved||now>=nextBar;
                 bool freshData=reset||now>=nextRead;
                 if(freshBar){
                     auto next=placement.scan(c.display);
-                    nextBar=now+(next.valid?3000:800);
+                    nextBar=now+(moved?300:next.valid?3000:800);
                     area.update(std::move(next),now);
                 }
                 if(freshData){
@@ -52,11 +58,14 @@ struct Monitor {
                     }
                     value.paused=pause;nextRead=now+rates[c.rate];
                 }
-                {std::lock_guard guard(mutex);last=value;latest=area.current;}
-                PostMessageW(host,Ready,0,0);
+                if(freshBar||freshData){
+                    {std::lock_guard guard(mutex);last=value;latest=area.current;}
+                    PostMessageW(host,Ready,0,0);
+                }
                 auto due=std::min(nextRead,nextBar);
                 now=GetTickCount64();
-                reset=WaitForSingleObject(wake,due>now?DWORD(due-now):20)==WAIT_OBJECT_0;
+                DWORD wait=due>now?DWORD(std::min<ULONGLONG>(due-now,250)):20;
+                reset=WaitForSingleObject(wake,wait)==WAIT_OBJECT_0;
             }
         }
         CoUninitialize();
@@ -233,7 +242,13 @@ int probe(){
     for(auto& display:taskbars()){
         auto current=p.scan(display.id);
         auto r=current.area;
-        f<<L"Taskbar "<<display.id<<L" at "<<r.left<<L","<<r.top<<L" "<<r.right<<L","<<r.bottom<<L" buttons "<<current.used.size()<<L"\n";
+        Overlay view;
+        auto frame=view.measure(Config::read(),s,current);
+        auto dest=frame.bounds;
+        f<<L"Taskbar "<<display.id<<L" at "<<r.left<<L","<<r.top<<L" "<<r.right<<L","<<r.bottom
+         <<L" buttons "<<current.used.size()<<(current.side()?L" vertical":L" horizontal")
+         <<L" groups "<<frame.track.count<<L"/"<<frame.items.size()
+         <<L" widget "<<dest.left<<L","<<dest.top<<L" "<<dest.right<<L","<<dest.bottom<<L"\n";
     }
     return s.cpu>=0&&s.memory>0&&s.capacityBytes>0&&b.valid?0:1;
 }

@@ -40,7 +40,8 @@
     <TextBlock x:Name="Title" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,19"/>
     <StackPanel x:Name="PreviewPanel" Grid.Row="1" Spacing="9" Margin="0,0,0,18">
       <Grid>
-        <TextBlock FontWeight="SemiBold" FontSize="15" Text="Taskbar preview" VerticalAlignment="Center"/>
+        <TextBlock x:Name="PreviewTitle" FontWeight="SemiBold" FontSize="15" Text="Taskbar preview" VerticalAlignment="Center"/>
+        <ComboBox x:Name="PreviewEdge" HorizontalAlignment="Right" MinWidth="165" Visibility="Collapsed" AutomationProperties.Name="Preview taskbar edge"/>
         <HyperlinkButton x:Name="LayoutLink" HorizontalAlignment="Right" Padding="4,0" MinHeight="24">
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Edit layout"/>
@@ -48,9 +49,10 @@
           </StackPanel>
         </HyperlinkButton>
       </Grid>
-      <Border CornerRadius="7" BorderThickness="1" BorderBrush="#22888888" Background="#18253A">
-        <StackPanel>
-          <Viewbox Stretch="Fill" Height="68">
+      <Border x:Name="HorizontalPreview" CornerRadius="7" BorderThickness="1" BorderBrush="#22888888" Background="#18253A">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Viewbox x:Name="Sky" Stretch="Fill" Height="68">
             <Grid Height="80" Width="800">
               <Grid.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -62,7 +64,7 @@
               <Canvas x:Name="Peaks"/>
             </Grid>
           </Viewbox>
-          <Grid x:Name="PreviewBar" Height="49" Padding="14,0" ColumnSpacing="12" Background="#FF10141C">
+          <Grid x:Name="PreviewBar" Grid.Row="1" Height="49" Padding="14,0" ColumnSpacing="12" Background="#FF10141C">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto"/>
               <ColumnDefinition Width="*"/>
@@ -90,12 +92,38 @@
               <TextBlock x:Name="Clock" TextAlignment="Right" FontSize="11" Margin="8,0,0,0"/>
             </StackPanel>
           </Grid>
-        </StackPanel>
+        </Grid>
       </Border>
     </StackPanel>
     <TextBlock x:Name="Status" Grid.Row="2" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,10"/>
-    <ScrollViewer x:Name="Scroll" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="Rows" Spacing="4" Padding="0,0,5,18"/>
-    </ScrollViewer>
+    <Grid Grid.Row="3">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <Border x:Name="SidePreview" Width="72" Visibility="Collapsed" CornerRadius="7" Padding="4,14" BorderThickness="1" BorderBrush="#22888888">
+        <Grid x:Name="SideGrid" RowSpacing="12">
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+          <Viewbox x:Name="SideView" Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top">
+            <StackPanel x:Name="SideReadings" HorizontalAlignment="Center"/>
+          </Viewbox>
+          <StackPanel x:Name="SideIcons" Grid.Row="1" Spacing="14" HorizontalAlignment="Center">
+            <StackPanel Spacing="1" HorizontalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="1">
+                <Border Background="#35B9FC" Width="8" Height="8"/><Border Background="#34B9FC" Width="8" Height="8"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="1">
+                <Border Background="#14A4F7" Width="8" Height="8"/><Border Background="#14A4F7" Width="8" Height="8"/>
+              </StackPanel>
+            </StackPanel>
+            <FontIcon x:Name="SideSearch" Glyph="&#xE721;" FontSize="15"/>
+            <FontIcon x:Name="SideApps" Glyph="&#xE7C4;" FontSize="15"/>
+          </StackPanel>
+          <TextBlock x:Name="SideClock" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Bottom" Grid.Row="2"/>
+        </Grid>
+      </Border>
+      <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="Rows" Spacing="4" Padding="0,0,5,18"/>
+      </ScrollViewer>
+    </Grid>
   </Grid>
 </Grid>

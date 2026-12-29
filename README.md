@@ -1,16 +1,16 @@
 # TaskMeter
 
-TaskMeter shows CPU and GPU temperatures, network speeds, memory usage, and battery status on the Windows 11 taskbar. Choose the readings you want, arrange them in one or two rows, and close Settings. TaskMeter keeps running in the system tray.
+TaskMeter shows CPU and GPU temperatures, network speeds, memory usage, and battery status on the Windows 11 taskbar. Choose your readings and close Settings. TaskMeter keeps running in the system tray.
 
-[**Download TaskMeter 0.1.5 for Windows x64**](https://github.com/naahraav/TaskMeter/releases/download/v0.1.5/TaskMeter-0.1.5-x64.zip) · [All releases](https://github.com/naahraav/TaskMeter/releases) · [User guide (Indonesian)](docs/panduan.md)
+[**Latest Windows x64 release**](https://github.com/naahraav/TaskMeter/releases/latest) · [All releases](https://github.com/naahraav/TaskMeter/releases) · [User guide (Indonesian)](docs/panduan.md)
 
 ![Two rows of taskbar readings showing network speeds, CPU and GPU temperatures, RAM usage, and free disk space](docs/taskbar.png)
 
 ## Getting started
 
-1. Extract `TaskMeter-0.1.5-x64.zip` into a single folder. Keep all three executables and the DLL together.
+1. Extract the `TaskMeter-*-x64.zip` release archive into a single folder. Keep all three executables and the DLL together.
 2. Run **TaskMeter.exe**. The Settings window requires **Windows App Runtime 1.7 x64**. If it's missing, select **Installer (x64)** under [Windows App SDK 1.7 on Microsoft's downloads page](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/downloads-archive#windows-app-sdk-17).
-3. Open **Metrics** and enable the readings you want. Drag the dotted handle on the left of a card to reorder it. The preview above the list updates as you make changes.
+3. Open **Metrics** and enable the readings you want. Drag the dotted handle on the left of a card to reorder it. The preview updates as you make changes.
 4. Close Settings with **X**. Left-click the TaskMeter icon in the system tray to reopen it. Right-click the icon to open the dashboard, pause monitoring, or select **Exit TaskMeter**.
 
 **Lock taskbar monitor** is on by default, so clicks pass through the readings to Windows. Turn it off under **Layout** to open the dashboard by clicking the readings.
@@ -29,11 +29,23 @@ TaskMeter shows CPU and GPU temperatures, network speeds, memory usage, and batt
 | Battery | Charge level, power source, and charging status |
 | Uptime | Time since Windows started |
 
-**BAT turns green while the battery is charging.** When charging stops, the text returns to white on dark backgrounds and dark gray on light backgrounds. This also happens when your laptop reaches a charge limit such as 80%. **AC power** stays visible while the adapter is connected. TaskMeter reads the charging status from Windows and leaves the laptop's charge limit unchanged.
+**BAT turns green while the battery is charging.** When charging stops, the text returns to white on dark backgrounds and dark gray on light backgrounds. This also happens when your laptop reaches a charge limit such as 80%. **AC power** (or **AC** in the vertical layout with extra details) means the adapter is connected. TaskMeter reads the charging status from Windows and leaves the laptop's charge limit unchanged.
+
+## Adaptive layout in 0.2.0
+
+TaskMeter follows the taskbar on your selected display. Open **Settings → Layout** and choose **Follow Windows** to see the current edge. Select **Top**, **Bottom**, **Left**, or **Right** to preview another edge and edit its settings. Changing the preview leaves the Windows taskbar in place.
+
+- **Top and bottom** share one layout. Choose one or two rows and a preferred end of the taskbar.
+- **Left and right** share a separate layout. Readings stack vertically with upright text. Choose the top or bottom end and turn on **Extra details** to include memory usage in GB, free disk space and power source when space allows. Network rates use **b** for bits per second and **B** for bytes per second.
+- Adjust spacing, offsets and dividers for each layout. Set both text sizes in **Typography**.
+
+TaskMeter looks for a free gap between Windows controls. If space runs low, it tightens spacing, drops optional details, and reduces text size before hiding lower-priority readings. Drag your most important cards to the top of **Metrics**. Readings return as space opens up. If no reading fits, you can still open TaskMeter from the tray.
+
+![Layout settings with a live preview of eight readings stacked along the left edge](docs/adaptive-layout.png)
 
 ## Customization
 
-- **Layout** lets you choose a display, position, spacing, and row count. If taskbar space is limited, put your most important readings first.
+- **Layout** lets you choose a display. TaskMeter falls back to the primary taskbar while the selected display is disconnected.
 - **Typography** and **Appearance** control fonts, colors, transparency, and contrast.
 - In **Notifications**, set alerts for high temperatures, high memory usage, low disk space, and low battery.
 - **System** lets you choose a refresh interval from 0.5 to 10 seconds and start TaskMeter when you sign in to Windows.
@@ -81,6 +93,8 @@ Start-Process .\bin\TaskMeter.exe -ArgumentList '--probe' -Wait
 Get-Content .\bin\probe.txt
 ```
 
-The smoke test opens each Settings page and checks metric reordering without saving changes. The probe samples the system and writes a local report with the readings and taskbar coordinates.
+The smoke test opens each Settings page, switches between the four preview edges and checks metric reordering without saving changes. The probe writes a local report with the readings, taskbar coordinates, widget bounds and number of groups that fit on each display.
+
+After building the tests, run `.\.build\tests.exe --render` in a Windows desktop session to check the live overlay as a simulated taskbar moves between edges. The test uses an off-screen window and leaves Explorer in place.
 
 The monitor uses C++20, Win32, Direct2D, and DirectWrite. Settings uses WinUI 3 and XAML. See [third-party notices](THIRD-PARTY.txt) for dependency and license information.

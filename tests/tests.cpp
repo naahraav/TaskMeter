@@ -1,9 +1,116 @@
-#include "../src/taskbar.h"
+#include "../src/overlay.h"
 #include "../src/reorder.h"
 #include <cassert>
 #include <iostream>
 using namespace tmeter;
-int main(){
+void adaptiveLayout(){
+    Config c;Sample sample;
+    c.enabled.fill(true);c.enabled[Vram]=c.enabled[Uptime]=false;
+    c.order={Network,Ram,CpuTemp,GpuTemp,Cpu,Gpu,Battery,Disk,Vram,Uptime};
+    sample.up=125000;sample.down=1500;
+    sample.battery=60;sample.power=BatteryState::Charging;
+    sample.drive=c.drive;sample.disk=5;
+    auto simple=sideGroups(c,sample,false);
+    assert(simple.size()==8&&sideLines(simple[0])==2&&simple[0].a.value==L"↑1.0Mb");
+    assert(simple[0].b.value==L"↓12kb"&&simple[0].b.tone==LineTone::Download);
+    assert(simple[1].a.label==L"RAM"&&simple[1].b.value.empty());
+    assert(simple[6].a.tone==LineTone::Charging&&simple[6].b.value.empty());
+    assert(sideRate(-1,true)==L"—"&&sideRate(125000,true)==L"125kB");
+    auto detailed=sideGroups(c,sample,true);
+    assert(sideLines(detailed[1])==3&&detailed[6].b.value==L"AC");
+    assert(detailed.back().a.label==L"C:"&&detailed.back().a.value==L"5%");
+    assert(sideLines(detailed.back())==3);
+
+    RECT screen{-1920,-180,0,900};
+    Bar top{nullptr,{-1920,-180,0,-132},{},96,true};
+    Bar bottom{nullptr,{-1920,852,0,900},{},96,true};
+    Bar left{nullptr,{-1920,-180,-1872,900},{},96,true};
+    Bar right{nullptr,{-48,-180,0,900},{},96,true};
+    assert(taskbarEdge(top.area,screen)==Edge::Top&&taskbarEdge(bottom.area,screen)==Edge::Bottom);
+    assert(taskbarEdge(left.area,screen)==Edge::Left&&taskbarEdge(right.area,screen)==Edge::Right);
+    assert(barPoint(left.area,1).y==90&&barPoint(left.area,3).x==-1896);
+    assert(barPoint(top.area,3).x==-480&&barPoint(top.area,1).y==-156);
+    left.reserve({-1910,120,-1880,605});left.reserve({-1918,680,-1874,920});
+    left.reserve({-48,-180,0,900}); // different monitor
+    assert(left.used.size()==2&&left.used[0]==Space(117,608)&&left.used[1]==Space(677,900));
+    right.used=left.used;
+    top.reserve({-1120,-180,-700,-132});top.reserve({-180,-180,0,-132});
+    assert(top.used[0]==Space(-1123,-697)&&top.used[1]==Space(-183,0));
+    bottom.used=top.used;
+    Overlay view;
+    for(const auto& bar:{bottom,left,top,right,bottom}){
+        auto frame=view.measure(c,sample,bar);
+        auto r=frame.bounds;
+        assert(frame.track.count==frame.items.size()&&frame.track.count>0);
+        if(bar.side()){
+            assert(frame.track.count==8&&r.left==bar.area.left&&r.right==bar.area.right);
+            assert(r.top>=-180&&r.bottom<=117&&frame.track.gap==4);
+        }else{
+            assert(r.top==bar.area.top&&r.bottom==bar.area.bottom);
+            assert(r.left>=-1920&&r.right<=-1123);
+        }
+    }
+    c.compact=true;c.position=1;c.sidePosition=1;c.sideOffset=9;c.sideDetails=true;
+    right.used={{-180,100},{820,900}};
+    auto frame=view.measure(c,sample,right);
+    assert(frame.track.count==8&&frame.bounds.bottom==811&&sideLines(frame.items[1])==3);
+    right.used={{-180,690},{820,900}};
+    frame=view.measure(c,sample,right);
+    assert(frame.track.count==4&&frame.bounds.top>=690&&frame.bounds.bottom<=820);
+    assert(frame.items[0].a.value==simple[0].a.value&&frame.items[1].a.label==L"RAM");
+    assert(sideLines(frame.items[1])==2);
+    right.used={{-180,900}};
+    assert(!view.measure(c,sample,right).track.count);
+    right.used={{-180,795},{820,900}};
+    assert(!view.measure(c,sample,right).track.count);
+    Bar scaled{nullptr,{1920,0,1980,1200},{{296,1200}},120,true};
+    frame=view.measure(c,sample,scaled);
+    assert(frame.track.count==8&&frame.bounds.top>=0&&frame.bounds.bottom<=296);
+    c.shown=false;assert(!view.measure(c,sample,scaled).track.count);
+    c.shown=true;c.enabled.fill(false);
+    assert(!view.measure(c,sample,left).track.count);
+    c.sideSize=42;c.sideGap=-80;c.sideOffset=2000;c.sidePosition=-2;c.validate();
+    assert(c.sideSize==18&&c.sideGap==4&&c.sideOffset==600&&c.sidePosition==0);
+    assert(c.size==12&&c.offset==12&&c.position==1&&c.compact);
+}
+// Exercise the actual layered window while an off-screen parent changes
+// orientation. Explorer and the user's taskbar settings are never modified.
+void renderTransitions(){
+    int x=GetSystemMetrics(SM_XVIRTUALSCREEN)-2400,y=-400;
+    HWND parent=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,L"STATIC",L"Test taskbar",
+        WS_POPUP,x,y,1920,48,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    assert(parent);
+    ShowWindow(parent,SW_SHOWNOACTIVATE);
+    HWND widget=CreateWindowExW(WS_EX_LAYERED|WS_EX_NOACTIVATE|WS_EX_TRANSPARENT,L"STATIC",L"",
+        WS_CHILD,0,0,0,0,parent,nullptr,GetModuleHandleW(nullptr),nullptr);
+    assert(widget);
+    Overlay overlay;overlay.reset(true);
+    Config cfg;Sample sample;
+    Bar bar{parent,{}, {},96,true};
+    for(auto edge:{Edge::Bottom,Edge::Left,Edge::Top,Edge::Right,Edge::Bottom}){
+        bool side=edge==Edge::Left||edge==Edge::Right;
+        assert(SetWindowPos(parent,nullptr,x+(edge==Edge::Right?1872:0),y+(edge==Edge::Bottom?1032:0),
+                            side?48:1920,side?1080:48,SWP_NOZORDER|SWP_NOACTIVATE));
+        overlay.sync(widget,cfg,bar);
+        assert(!IsWindowVisible(widget)); // never show stale bounds on the new edge
+        assert(GetWindowRect(parent,&bar.area));
+        assert(taskbarEdge(bar.area,{x,y,x+1920,y+1080})==edge);
+        bar.used={{bar.start()+(side?300:800),bar.end()}};
+        auto expected=overlay.measure(cfg,sample,bar).bounds;
+        overlay.paint(widget,cfg,sample,bar);
+        RECT visible{};
+        assert(IsWindowVisible(widget)&&GetWindowRect(widget,&visible)&&EqualRect(&expected,&visible));
+        assert(GetWindowLongPtrW(widget,GWL_EXSTYLE)&WS_EX_TRANSPARENT);
+    }
+    bar.used={{bar.start(),bar.end()}};
+    overlay.paint(widget,cfg,sample,bar);
+    assert(!IsWindowVisible(widget));
+    DestroyWindow(parent);
+    std::cout<<"TaskMeter: live layered window followed all four edges.\n";
+}
+int main(int argc,char** argv){
+    if(argc==2&&std::string_view(argv[1])=="--render")renderTransitions();
+    adaptiveLayout();
     Config c; Sample s;
     {
         Config ordered;
@@ -159,5 +266,5 @@ int main(){
     assert(selectGap({{0,500}},0,500,100,true)==Space());
     assert(selectGap({},-1920,0,320,true)==Space(-1920,0));
     assert(selectGap({{0,100},{80,160}},0,200,30,false)==Space(160,200));
-    std::cout<<"TaskMeter: thermal, IPC, reorder, battery, metric, unit, configuration and placement tests passed.\n";
+    std::cout<<"TaskMeter: thermal, IPC, reorder, battery, metric, unit, configuration and adaptive layout tests passed.\n";
 }

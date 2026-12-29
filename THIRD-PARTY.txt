@@ -1,4 +1,4 @@
-TaskMeter 0.1.5
+TaskMeter 0.2.0
 
 PawnIO.Modules 0.2.12 (unmodified IntelMSR.bin)
 Copyright (C) 2025 namazso <admin@namazso.eu>

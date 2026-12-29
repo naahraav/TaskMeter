@@ -7,6 +7,9 @@ void Settings::go(int p){
     find<ui::TextBlock>(L"Title").Text(titles[page]);
     show(find<Element>(L"PreviewPanel"),p>=Metrics&&p<=Appearance);
     show(find<Element>(L"LayoutLink"),p!=Layout);
+    show(find<Element>(L"PreviewEdge"),p==Layout);
+    if(p!=Layout)find<ui::ComboBox>(L"PreviewEdge").SelectedIndex(0);
+    if(p<Metrics||p>Appearance)show(find<Element>(L"SidePreview"),false);
     theme();
     if(p==Metrics)metrics();
     else if(p==Home)home();
@@ -16,7 +19,7 @@ void Settings::go(int p){
     navigating=false;
 }
 void Settings::metrics(){
-    heading(L"Visible metrics",L"Drag to reorder");
+    heading(L"Visible metrics",L"Drag to set priority");
     metricList.beginList(find<ui::ScrollViewer>(L"Scroll"));
     for(int i=0;i<Count;i++){
         int id=c.order[i];
@@ -131,7 +134,8 @@ void Settings::home(){
 void Settings::rest(){
     switch(page){
         case Layout:{
-            heading(L"Taskbar");
+            heading(L"Adaptive layout");
+            note(L"TaskMeter follows the Windows taskbar. Select an edge above to preview and edit its layout. When space is limited, the first items in Metrics take priority.");
             row(0xe7f4,L"Show taskbar monitor",toggle(c.shown));
             row(0xe72e,L"Lock taskbar monitor",toggle(c.locked),L"Pass clicks to Windows. Use the tray icon to open TaskMeter.");
             auto displays=taskbars();
@@ -146,16 +150,33 @@ void Settings::rest(){
                 if(i>=0&&i<int(displays.size())){c.display=displays[i].id;save();}
             });
             row(0xe7f4,L"Display",display,L"Falls back to the primary display if this taskbar disconnects.");
+            auto shared=rows;
+            ui::StackPanel wide,side;
+            wide.Spacing(4);side.Spacing(4);
+            shared.Children().Append(wide);shared.Children().Append(side);
+            rows=wide;
+            heading(L"Horizontal taskbar",L"Top and bottom");
             row(0xe8a1,L"Preferred position",choose(c.position,{L"Left",L"Right"}),L"TaskMeter uses an available gap on the taskbar.");
             row(0xe8fd,L"Single row",toggle(c.compact),L"Some readings may not fit in a narrow space.");
             row(0xe7c9,L"Horizontal offset (px)",num(c.offset,0,600));
             row(0xe74a,L"Vertical offset (px)",num(c.vertical,-8,8));
             row(0xe8ab,L"Spacing (px)",num(c.gap,4,36));
-            row(0xe76f,L"Show dividers",toggle(c.dividers));break;
+            row(0xe76f,L"Show dividers",toggle(c.dividers));
+            rows=side;
+            heading(L"Vertical taskbar",L"Left and right");
+            row(0xe8a1,L"Preferred position",choose(c.sidePosition,{L"Top",L"Bottom"}),L"TaskMeter moves to a free gap when needed.");
+            row(0xe74a,L"Offset from edge (px)",num(c.sideOffset,0,600));
+            row(0xe8ab,L"Spacing (px)",num(c.sideGap,4,36));
+            row(0xe76f,L"Show dividers",toggle(c.sideDividers));
+            row(0xe8fd,L"Extra details",toggle(c.sideDetails),L"Show memory, free space and power details when space allows.");
+            rows=shared;
+            updates.push_back([this,wide,side]{show(wide,!sidePreview());show(side,sidePreview());});
+            break;
         }
         case Typography:
             row(0xe8d2,L"Font family",choose(c.font,WStringList(std::begin(fonts),std::end(fonts))));
-            row(0xe8e9,L"Text size (px)",num(c.size,9,18));
+            row(0xe8e9,L"Horizontal text size (px)",num(c.size,9,18));
+            row(0xe8e9,L"Vertical text size (px)",num(c.sideSize,9,18));
             row(0xe8dd,L"Font weight",choose(c.weight,{L"Regular",L"Semibold",L"Bold"}));
             note(L"Text scales with the display. The monitor limits the size to fit the taskbar.");break;
         case Appearance:{
@@ -266,7 +287,7 @@ void Settings::rest(){
             }));break;
         }
         case About:
-            row(0xe9d9,L"TaskMeter",label(L"0.1.5  ·  x64"),L"Hardware monitoring for Windows 11");
+            row(0xe9d9,L"TaskMeter",label(L"0.2.0  ·  x64"),L"Hardware monitoring for Windows 11");
             heading(L"Application");
             note(L"Built with C++20, Win32, DirectWrite and WinUI 3. Readings stay on this device.");
             row(0xe8b7,L"Local settings",button(L"Open folder",[]{

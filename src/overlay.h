@@ -1,5 +1,5 @@
 #pragma once
-#include "taskbar.h"
+#include "layout.h"
 #include <d2d1.h>
 #include <dwrite.h>
 #include <wrl/client.h>
@@ -16,6 +16,8 @@ public:
         HWND bar=result.window=taskbarFor(display);
         if(!bar || !GetWindowRect(bar,&result.area)) return result;
         result.dpi=GetDpiForWindow(bar);
+        if(!result.dpi||IsRectEmpty(&result.area))return result;
+        int margin=MulDiv(3,result.dpi,96);
         if(!automation) CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&automation));
         ComPtr<IUIAutomationElement> root;
         ComPtr<IUIAutomationCondition> condition;
@@ -30,14 +32,15 @@ public:
         int n=0;buttons->get_Length(&n);
         for(int i=0;i<n;++i){
             ComPtr<IUIAutomationElement> e; RECT r{};
-            if(SUCCEEDED(buttons->GetElement(i,&e)) && SUCCEEDED(e->get_CachedBoundingRectangle(&r))
-                &&r.right>r.left&&r.bottom>result.area.top&&r.top<result.area.bottom)
-                result.used.emplace_back(r.left-3,r.right+3);
+            if(SUCCEEDED(buttons->GetElement(i,&e))&&SUCCEEDED(e->get_CachedBoundingRectangle(&r)))
+                result.reserve(r,margin);
         }
         result.valid=!result.used.empty();
         RECT tray{};
         if(GetWindowRect(FindWindowExW(bar,nullptr,L"TrayNotifyWnd",nullptr),&tray))
-            result.used.emplace_back(tray.left-3,tray.right);
+            result.reserve(tray,margin);
+        RECT after{};
+        if(!GetWindowRect(bar,&after)||!EqualRect(&result.area,&after)) result.valid=false;
         return result;
     }
 };
@@ -104,6 +107,59 @@ public:
                 SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_SHOWWINDOW);
         }
     }
+    struct Frame {
+        std::vector<Group> items;
+        std::vector<int> spans;
+        Track track;
+        RECT bounds{};
+        int row=0,pad=0;
+    };
+    Frame measure(const Config& c,const Sample& sample,const Bar& bar){
+        Frame f;
+        const bool side=bar.side();
+        int thickness=bar.thickness();
+        const float scale=bar.dpi/96.f;
+        if(!bar.valid||!c.shown||!bar.dpi||thickness<16||bar.end()<=bar.start())return f;
+        f.pad=int(4*scale);
+        int size=side?c.sideSize:c.size;
+        bool details=side&&c.sideDetails;
+        f.items=side?sideGroups(c,sample,details):groups(c,sample);
+        if(f.items.empty())return f;
+        const int line=c.compact?thickness:thickness/2;
+        for(;;){
+            float pixels=side?size*scale:std::min(size*scale,line*.80f);
+            if(!prepare(c,pixels))return {};
+            f.row=int(std::ceil(fontSize*1.26f));
+            if(!side)f.row=std::min(f.row,line);
+            f.spans.clear();
+            auto lineWidth=[&](const Line& l){
+                if(l.value.empty())return 0;
+                int actual=length(l.value);
+                if(l.networkRate())actual=std::max(actual,length(c.bytes?L"99.9 MB/s":L"99.9 Mbps"));
+                if(l.label==L"CPU"||l.label==L"GPU")actual=std::max(actual,length(L"100°C"));
+                if(l.label==L"RAM"||l.label==L"Disk"||l.label==L"BAT")actual=std::max(actual,length(L"100%"));
+                if(l.label==L"Used"||(l.label.size()==2&&l.label.back()==L':'))actual=std::max(actual,length(L"99.9 GB"));
+                return length(l.label)+f.pad+actual;
+            };
+            for(const auto& item:f.items){
+                f.spans.push_back(side?sideLines(item)*f.row:std::max(lineWidth(item.a),lineWidth(item.b)));
+            }
+            int gap=int((side?c.sideGap:c.gap)*scale);
+            int offset=int((side?c.sideOffset:c.offset)*scale);
+            bool preferEnd=side?c.sidePosition==1:c.position==1;
+            f.track=fitTrack(bar,f.spans,f.pad,gap,int(4*scale),offset,preferEnd);
+            if(f.track.count==f.items.size())break;
+            if(details){
+                details=false;
+                f.items=sideGroups(c,sample,false);
+                continue;
+            }
+            if(size<=(side?9:10))break;
+            --size;
+        }
+        if(f.track.count)f.bounds=trackBounds(bar,f.track);
+        return f;
+    }
     void paint(HWND hwnd,const Config& c,const Sample& sample,const Bar& bar){
         auto hide=[&]{frameReady=false;ShowWindow(hwnd,SW_HIDE);};
         RECT bounds{};
@@ -112,43 +168,12 @@ public:
         if(!bar.valid||!c.shown||!IsWindowVisible(task)||!GetWindowRect(task,&bounds)||!EqualRect(&bounds,&bar.area)){
             hide();return;
         }
-        int h=bounds.bottom-bounds.top;
-        float scale=bar.dpi/96.f;
-        int line=c.compact?h:h/2;
-        if(h<20||h>200||!prepare(c,std::min(c.size*scale,line*.80f))){hide();return;}
-        auto items=groups(c,sample);
-        int gap=int(c.gap*scale), offset=int(c.offset*scale),pad=int(4*scale);
-        std::vector<int> widths;
-        int width=2*pad;
-        auto lineWidth=[&](const Line& l){
-            int actual=length(l.value);
-            if(l.networkRate()) actual=std::max(actual,length(c.bytes?L"99.9 MB/s":L"99.9 Mbps"));
-            if(l.label==L"CPU"||l.label==L"GPU")actual=std::max(actual,length(L"100°C"));
-            if(l.label==L"RAM"||l.label==L"Disk")actual=std::max(actual,length(L"100%"));
-            if(l.label==L"Used"||(l.label.size()==2&&l.label.back()==L':'))actual=std::max(actual,length(L"99.9 GB"));
-            return length(l.label)+pad+actual;
-        };
-        for(auto& item:items){
-            int w=std::max(lineWidth(item.a),lineWidth(item.b));
-            width+=w+(widths.empty()?0:gap);widths.push_back(w);
-        }
-        auto [left,right]=selectGap(bar.used,bounds.left,bounds.right,width+offset,c.position==1);
-        if(width>right-left&&widths.size()>1){
-            int slots=int(widths.size())-1;
-            int reduce=std::min(gap-int(4*scale),(width-(right-left)+slots-1)/slots);
-            gap-=reduce;width-=slots*reduce;
-        }
-        if(width>right-left&&c.size>10&&right-left>200){
-            Config smaller=c;--smaller.size;
-            paint(hwnd,smaller,sample,bar);return;
-        }
-        // In a crowded taskbar preserve whole groups, never overlap shell buttons.
-        while(!widths.empty()&&width>right-left){
-            width-=widths.back()+gap;widths.pop_back();++hidden;
-        }
-        if(widths.empty()){hide();return;}
-        offset=std::min(offset,right-left-width);
-        int x=c.position?right-offset-width:left+offset;
+        auto frame=measure(c,sample,bar);
+        hidden=int(frame.items.size()-frame.track.count);
+        if(!frame.track.count){hide();return;}
+        const bool side=bar.side();
+        const int width=frame.bounds.right-frame.bounds.left,h=frame.bounds.bottom-frame.bounds.top;
+        const int gap=frame.track.gap,pad=frame.pad,row=frame.row;
         BITMAPINFO info{};
         info.bmiHeader={sizeof(BITMAPINFOHEADER),width,-h,1,32,BI_RGB};
         void* bits=nullptr;
@@ -163,35 +188,52 @@ public:
             target->BeginDraw();
             target->Clear(c.transparent?D2D1::ColorF(0u,c.locked?0.f:0.004f):D2D1::ColorF(accents[c.background]));
             int pos=pad;
+            unsigned val=c.autoContrast?(bright?0x15191f:0xf9fafc):accents[c.text];
+            unsigned label=c.autoContrast?(bright?0x424752:0xcbd3df):val;
             auto draw=[&](const Line& l,int top,int height){
                 if(l.value.empty())return;
-                unsigned val=c.autoContrast?(bright?0x15191f:0xf9fafc):accents[c.text];
-                unsigned label=c.autoContrast?(bright?0x424752:0xcbd3df):val;
                 text(l.label,pos,top,height,l.color(c,bright,label));
                 text(l.value,pos+length(l.label)+pad,top,height,l.color(c,bright,val));
             };
-            int row=std::min(line,int(std::ceil(fontSize*1.26f)));
-            int dy=std::clamp(int(c.vertical*scale),row-line,line-row);
-            for(size_t i=0;i<widths.size();++i){
-                auto& item=items[i];
-                if(i&&c.dividers){
+            auto centered=[&](const wstring& str,int top,unsigned color){
+                const int extent=length(str);
+                if(extent<=0)return;
+                // Long values get their own fit without moving neighbouring metrics.
+                float factor=std::min(1.f,(width-2.f)/extent);
+                target->SetTransform(D2D1::Matrix3x2F::Scale(factor,factor)*
+                    D2D1::Matrix3x2F::Translation((width-factor*extent)/2.f,top+row*(1-factor)/2.f));
+                text(str,0,0,row,color);
+                target->SetTransform(D2D1::Matrix3x2F::Identity());
+            };
+            int line=c.compact?h:h/2;
+            int dy=side?0:std::clamp(MulDiv(c.vertical,bar.dpi,96),row-line,line-row);
+            for(size_t i=0;i<frame.track.count;++i){
+                const auto& item=frame.items[i];
+                if(i&&(side?c.sideDividers:c.dividers)){
                     brush->SetColor(D2D1::ColorF(bright?0x000000u:0xffffffu,.29f));
-                    float xx=float(pos-gap/2)+.5f;
-                    target->DrawLine({xx,h*.16f},{xx,h*.84f},brush.Get());
+                    float mid=float(pos-gap/2)+.5f;
+                    if(side)target->DrawLine({width*.16f,mid},{width*.84f,mid},brush.Get());
+                    else target->DrawLine({mid,h*.16f},{mid,h*.84f},brush.Get());
                 }
-                if(item.b.value.empty())draw(item.a,dy,h);
+                if(side){
+                    int y=pos;
+                    for(const Line* l:{&item.a,&item.b}){
+                        if(!l->label.empty()){centered(l->label,y,l->color(c,bright,label));y+=row;}
+                        if(!l->value.empty()){centered(l->value,y,l->color(c,bright,val));y+=row;}
+                    }
+                }else if(item.b.value.empty())draw(item.a,dy,h);
                 else{draw(item.a,h/2-row+dy,row);draw(item.b,h/2+dy,row);}
-                pos+=widths[i]+gap;
+                pos+=frame.spans[i]+gap;
             }
             if(SUCCEEDED(target->EndDraw())){
-                POINT dest{x,bounds.top},src{};
+                POINT dest{frame.bounds.left,frame.bounds.top},src{};
                 if(attached)MapWindowPoints(nullptr,task,&dest,1);
                 SIZE size{width,h};BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
                 ok=UpdateLayeredWindow(hwnd,nullptr,&dest,&size,dc,&src,0,&blend,ULW_ALPHA);
             }else {target.Reset();brush.Reset();}
         }
         SelectObject(dc,old);DeleteObject(bitmap);DeleteDC(dc);
-        if(ok)frameReady=true;
+        frameReady=ok;
         sync(hwnd,c,bar);
     }
 };

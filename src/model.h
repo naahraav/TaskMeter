@@ -34,6 +34,8 @@ struct Config {
     bool nvidia=true, cpuSensor=true, compact=false, autoContrast=true;
     bool warnCpu=false, warnGpu=false, warnRam=false, warnDisk=false, warnBattery=false;
     int drive=2, position=0, offset=12, vertical=0, gap=12, font=0, size=12, weight=1;
+    int sidePosition=0, sideOffset=6, sideGap=6, sideSize=12;
+    bool sideDividers=true, sideDetails=false;
     int theme=0, rate=1, upload=1, download=0, text=5, background=6, display=0;
     int maxCpu=90, maxGpu=85, maxRam=90, minDisk=10, minBattery=15;
     void validate();
@@ -87,6 +89,19 @@ inline std::vector<DisplayBar> taskbars(){
 inline HWND taskbarFor(int id){
     if(id) for(auto& d:taskbars()) if(d.id==id)return d.window;
     return FindWindowW(L"Shell_TrayWnd",nullptr);
+}
+enum class Edge { Bottom, Top, Left, Right };
+inline bool isSide(const RECT& r){return r.bottom-r.top>r.right-r.left;}
+inline Edge taskbarEdge(const RECT& r,const RECT& screen){
+    if(isSide(r))return r.left-screen.left<=screen.right-r.right?Edge::Left:Edge::Right;
+    return r.top-screen.top<=screen.bottom-r.bottom?Edge::Top:Edge::Bottom;
+}
+inline Edge currentEdge(int display){
+    auto hwnd=taskbarFor(display);
+    RECT r{};MONITORINFO m{sizeof(m)};
+    if(!hwnd||!GetWindowRect(hwnd,&r)||!GetMonitorInfoW(MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST),&m))
+        return Edge::Bottom;
+    return taskbarEdge(r,m.rcMonitor);
 }
 enum class BatteryState : uint8_t { Unknown, OnBattery, PluggedIn, Charging };
 struct Sample {
